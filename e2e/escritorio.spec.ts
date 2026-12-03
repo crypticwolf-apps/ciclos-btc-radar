@@ -106,8 +106,22 @@ test('Ajustes no está en la hoja: se abre en un panel y se cierra con Esc', asy
   const panel = page.getByRole('dialog', { name: 'Ajustes' });
   await expect(panel).toBeVisible();
   await expect(panel.locator('[data-titulo]', { hasText: 'Información' })).toBeVisible();
-  // Dentro, como en la hoja: todo desplegado y fijo.
-  expect(await plegables(page, '[role="dialog"]')).toEqual({ plegables: 0, sinTitulo: [] });
+  // Dentro, como en la hoja, todo desplegado y fijo… menos Información, que va
+  // al final y cerrada, con sus apartados también cerrados: es texto de consulta.
+  const ajustes = await page.evaluate(() => {
+    const panel = document.querySelector('[role="dialog"]')!;
+    const tarjetas = [...panel.querySelectorAll('.liquid-card')];
+    const info = tarjetas.find((c) => c.querySelector('[data-titulo]')?.textContent?.trim() === 'Información');
+    return {
+      ultima: !!info && tarjetas[tarjetas.length - 1] === info,
+      plegablesFuera: [...panel.querySelectorAll('details, summary')].filter((e) => !info?.contains(e)).length,
+      infoAbierta: info?.querySelector('details')?.open ?? null,
+      apartados: info?.querySelectorAll('details details').length ?? 0,
+      apartadosAbiertos: info?.querySelectorAll('details details[open]').length ?? 0,
+      sinTitulo: tarjetas.filter((c) => !c.querySelector('[data-titulo]')).map((c) => c.textContent?.trim().slice(0, 60)),
+    };
+  });
+  expect(ajustes).toEqual({ ultima: true, plegablesFuera: 0, infoAbierta: false, apartados: 12, apartadosAbiertos: 0, sinTitulo: [] });
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
 

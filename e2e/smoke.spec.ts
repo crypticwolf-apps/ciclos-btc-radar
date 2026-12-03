@@ -251,6 +251,26 @@ test('al tocar una tarjeta del entorno macro se abre su histórico', async ({ pa
   expect(errores).toEqual([]);
 });
 
+test('en Ajustes, Información va al final y cerrada, con sus apartados por temas y cerrados', async ({ page }) => {
+  const errores = await abrir(page, '/?vista=ajustes');
+  const info = page.locator('details').filter({ has: page.locator('summary [data-titulo]', { hasText: 'Información' }) }).first();
+  await expect(info).toBeAttached({ timeout: 15_000 });
+  expect(await info.evaluate((d: HTMLDetailsElement) => d.open)).toBe(false);
+  const titulos = await page.locator('#view-content [data-titulo]').allTextContents();
+  expect(titulos[titulos.length - 1]?.trim()).toBe('Información');
+
+  await info.locator('summary').first().click();
+  await expect(info.locator('[data-tema]')).toHaveCount(5);
+  expect(await info.locator('details').count()).toBe(12);
+  expect(await info.locator('details[open]').count()).toBe(0);
+
+  // Contacto: cartera y correo nuevos.
+  await expect(page.getByRole('link', { name: /^Cartera/ })).toHaveAttribute('href', 'https://cartera.cryptoatalaya.com/');
+  await expect(page.getByRole('link', { name: /^Correo/ })).toHaveAttribute('href', 'mailto:cryptoatalaya@gmail.com');
+  await sinDesbordar(page);
+  expect(errores).toEqual([]);
+});
+
 test('el desglose del score va de más a menos peso nominal', async ({ page }) => {
   await abrir(page, '/?vista=temperatura');
   const filas = page.locator('details').filter({ hasText: 'Desglose por bloques' }).first().locator('details summary');

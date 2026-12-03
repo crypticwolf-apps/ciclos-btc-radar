@@ -1,6 +1,6 @@
-import { useState, type ReactNode, useEffect } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { ChevronDown, ShieldAlert } from 'lucide-react';
-import { CollapsibleCard, useTarjetasFijas } from '@/components/ui/Collapsible';
+import { CollapsibleCard } from '@/components/ui/Collapsible';
 import { collapsiblePreference, subscribeCollapsibles } from '@/lib/collapseAll';
 import { FreshnessTag, type Freshness } from '@/components/ui/FreshnessTag';
 import { CLASSIFICATIONS, PHASES as ALT_PHASES, describeMethodology } from '@/lib/altseason/config';
@@ -395,384 +395,399 @@ export function InfoView() {
   const method = describeMethodology();
 
   return (
-    // Plegable entero, como todos los cuadros fuera de Inicio; dentro, cada
-    // apartado se pliega por su cuenta.
+    // Cerrada de inicio y plegable también en escritorio: es texto de consulta,
+    // no datos. Dentro, los apartados van por temas y cada uno se pliega por su
+    // cuenta, todos cerrados.
     <CollapsibleCard
       title="Información"
       titleClassName="text-primary"
+      defaultOpen={false}
+      plegableEnEscritorio
       subtitle="Qué mide cada cosa, cómo se calcula, de dónde salen los datos y qué no es esta aplicación"
     >
       {/* Los apartados van de borde a borde, como antes: se come el margen del cuadro. */}
       <div className="-mx-4 -my-4 divide-y divide-white/10 sm:-mx-5 sm:-mb-5">
-        <Section title="Qué es Ciclos Crypto" subtitle="Y cómo está organizada">
-          <p>
-            Un panel de contexto sobre el ciclo de mercado de Bitcoin. Reúne precio, ciclos de
-            halving, indicadores técnicos, datos on-chain, derivados, estado de la red y entorno
-            macro, siempre a partir de fuentes públicas y gratuitas.
-          </p>
-          <ul className="ml-4 list-disc space-y-1">
-            <li>
-              <strong className="text-primary">Inicio</strong>: el precio en vivo con la rueda de
-              la fase estimada, el Altseason, la temperatura del mercado y el miedo y codicia.
-            </li>
-            <li>
-              <strong className="text-primary">Ciclos</strong>: el ciclo de Bitcoin con su histórico
-              de halvings (incluido el ciclo en curso), las señales de rotación hacia altcoins y la
-              comparativa entre ambos relojes y entre ciclos.
-            </li>
-            <li>
-              <strong className="text-primary">Temperatura</strong>: la temperatura del mercado,
-              con su termómetro y su desglose por bloques (en Inicio va un resumen).
-            </li>
-            <li>
-              <strong className="text-primary">Análisis</strong>: todos los indicadores
-              desplegados, cada bloque plegable por separado.
-            </li>
-          </ul>
-          <p>
-            En el ordenador (desde 1024 px de ancho) no hay pestañas: todo va en una sola hoja,
-            repartido en columnas según el tamaño del monitor, sin repetir ningún cuadro y siempre
-            desplegado. Cada cuadro está en su zona (Ciclos, Temperatura y Análisis), igual que en
-            las pestañas del móvil. El menú de la barra superior baja a cada zona, «Inicio» sube
-            arriba del todo y los ajustes se abren en un panel aparte.
-          </p>
-          <p className="rounded-xl border border-bear/20 bg-bear/5 p-3 text-xs">
-            Ninguna cifra de la aplicación predice el precio. Describen lo que está pasando; la
-            decisión y el riesgo son tuyos.
-          </p>
-        </Section>
-
-        <Section title="Cómo se lee la frescura de un dato" subtitle="Las seis etiquetas">
-          <p>
-            La etiqueta describe la frecuencia REAL de la fuente, no lo reciente que sea la última
-            consulta. Un índice que se publica una vez al día es «Diario» aunque se acabe de pedir.
-          </p>
-          <ul className="space-y-2">
-            {FRESHNESS.map((f) => (
-              <li key={f.state} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <FreshnessTag freshness={f.state} compact />
-                <span className="min-w-0 flex-1 text-xs leading-relaxed text-muted">
-                  {f.meaning}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Section>
-
-        <Section title="Fase del ciclo de Bitcoin" subtitle="Cómo se decide, y por qué cambia sola">
-          <p>
-            La fase no es un texto fijo: se recalcula cada vez que llegan datos nuevos con la caída
-            desde el máximo histórico, la tendencia, el RSI de 14 días y el Fear &amp; Greed. Las
-            reglas se evalúan en este orden y gana la primera que se cumple; una regla a la que le
-            falta un dato no se evalúa, en vez de rellenarlo.
-          </p>
-          <ul className="space-y-2">
-            {BTC_PHASE_RULES.map((r) => {
-              const f = BTC_PHASES[r.id];
-              return (
-                <li key={r.id} className="rounded-lg border border-white/10 bg-white/5 p-2.5">
-                  <p className="text-xs font-semibold" style={{ color: f.color }}>
-                    {f.emoji} {f.nombre}
-                  </p>
-                  <p className="mt-1 text-[11px] leading-relaxed text-muted">{r.regla}</p>
-                </li>
-              );
-            })}
-          </ul>
-          <p className="text-xs">
-            En Ciclos → Ciclo BTC, la tarjeta «Fase actual» enseña el motivo concreto y las cifras
-            de ahora con las que se ha decidido.
-          </p>
-        </Section>
-
-        <Section title="Temperatura del mercado" subtitle="Cómo se calcula, en claro">
-          <p>
-            Cada bloque produce una nota de 0 a 100 a partir de sus propios datos y tiene un peso
-            fijo. La temperatura es la <strong className="text-primary">media ponderada</strong> de
-            esas notas, así que ningún dato suelto puede mover el resultado entero: como mucho mueve
-            su bloque. Se lee como un termómetro: 0 es un mercado frío, el contexto más favorable
-            (azul, sin riesgo), y 100 un mercado caliente en exceso, el riesgo máximo (rojo). Las
-            notas de los bloques se leen igual.
-          </p>
-          <p>
-            Los bloques y su peso: ciclo y distancia a máximos (22), tendencia técnica (18),
-            sentimiento (15), liquidez (15), derivados (12), riesgo y volatilidad (12) y red (6). La
-            liquidez junta las stablecoins con la{' '}
-            <strong className="text-primary">liquidez neta de la Fed</strong> (su variación en unas
-            ocho semanas) y la M2 interanual: lo que puntúa es si el dinero disponible crece o se
-            contrae.
-          </p>
-          <p>
-            Si una fuente no responde, su bloque queda{' '}
-            <strong className="text-primary">sin nota, no a cero</strong>. Tratar «no lo sé» como
-            «cero» falsearía la temperatura cada vez que fallara una API. En su lugar se reparte su peso
-            entre los bloques que sí tienen datos y se rebaja la confianza declarada, que se
-            muestra junto al número.
-          </p>
-          <p>
-            El desglose completo —la nota de cada bloque, su peso efectivo y los datos exactos que
-            ha usado— está en Temperatura, junto al termómetro.
-          </p>
-          <p>
-            En Temperatura hay dos tarjetas de evolución. «La fase del ciclo, día a día»
-            reconstruye la fase de cada día desde febrero de 2018 con las mismas reglas y los datos de
-            ese día (caída desde el mejor cierre hasta entonces, tendencia, RSI y Fear &amp; Greed,
-            que empieza en 2018). «Evolución de la temperatura» guarda un punto al día desde que se
-            activó: la temperatura no se reconstruye hacia atrás porque derivados, liquidez y macro
-            no tienen serie histórica.
-          </p>
-          <p className="rounded-xl border border-bear/20 bg-bear/5 p-3 text-xs">
-            La temperatura describe el contexto actual; no predice el precio ni elimina el riesgo de
-            nuevas caídas. No es una recomendación de inversión.
-          </p>
-        </Section>
-
-        <Section title="Altseason Score" subtitle="Métricas, pesos y limitaciones">
-          <p>
-            Mide si el capital está rotando de Bitcoin hacia las altcoins. Cada métrica se
-            normaliza a 0-100 y se pondera; si una fuente no responde, su componente queda{' '}
-            <strong className="text-primary">sin nota, no a cero</strong>: su peso se reparte entre
-            los disponibles y baja la confianza declarada.
-          </p>
-          <ul className="space-y-2">
-            {method.components.map((c) => (
-              <li key={c.label} className="rounded-lg border border-white/10 bg-white/5 p-2.5">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="min-w-0 truncate text-xs font-semibold text-primary">
-                    {c.label}
-                  </span>
-                  <span className="shrink-0 font-mono text-[11px] text-btc">{c.weightPct}%</span>
-                </div>
-                <p className="mt-1 text-[11px] leading-relaxed text-muted">{c.description}</p>
-                <p className="mt-1 font-mono text-[10px] text-muted">{c.range}</p>
-              </li>
-            ))}
-          </ul>
-          <div>
-            <p className="text-xs font-semibold text-primary">Periodos</p>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-muted">{method.periods}</p>
-          </div>
-          <div>
-            <p className="text-xs font-semibold text-primary">Activos excluidos</p>
-            <ul className="mt-0.5 list-inside list-disc text-[11px] leading-relaxed text-muted">
-              {method.exclusions.map((e) => (
-                <li key={e}>{e}</li>
-              ))}
-            </ul>
-          </div>
-          <div>
-            <p className="text-xs font-semibold text-primary">Penalizaciones</p>
-            <ul className="mt-0.5 list-inside list-disc text-[11px] leading-relaxed text-muted">
-              {method.penalties.map((p) => (
-                <li key={p}>{p}</li>
-              ))}
-            </ul>
-          </div>
-          <div>
-            <p className="text-xs font-semibold text-primary">Limitaciones</p>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
-              La variación histórica de la dominancia no la publica ninguna API gratuita: se deriva
-              de las capitalizaciones actuales y sus variaciones, y si la fuente no da un dato
-              fiable a 30 días se marca como no disponible en vez de estimarla. El peso efectivo de
-              cada componente y su valor de ahora mismo están en Ciclos → Altseason.
+        <Grupo titulo="Lo básico">
+          <Section title="Qué es Ciclos Crypto" subtitle="Y cómo está organizada">
+            <p>
+              Un panel de contexto sobre el ciclo de mercado de Bitcoin. Reúne precio, ciclos de
+              halving, indicadores técnicos, datos on-chain, derivados, estado de la red y entorno
+              macro, siempre a partir de fuentes públicas y gratuitas.
             </p>
-          </div>
-        </Section>
-
-        <Section title="Fases del ciclo de altcoins" subtitle="Qué significa cada una y qué la haría cambiar">
-          <p>
-            El marcador de Altseason sitúa la rotación de capital en una de estas fases. En la
-            pantalla de Altseason solo quedan las señales a favor y en contra; aquí, lo que significa
-            cada fase y qué haría falta para avanzar o retroceder.
-          </p>
-          <ul className="space-y-2">
-            {Object.values(ALT_PHASES).map((f) => (
-              <li key={f.id} className="rounded-lg border border-white/10 bg-white/5 p-2.5">
-                <p className="text-xs font-semibold text-primary">{f.label}</p>
-                <p className="mt-1 text-[11px] leading-relaxed text-muted">{f.description}</p>
-                <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
-                  <span className="font-semibold text-bull">Para avanzar: </span>
-                  {f.next}
-                </p>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
-                  <span className="font-semibold text-bear">Señal de retroceso: </span>
-                  {f.back}
-                </p>
+            <ul className="ml-4 list-disc space-y-1">
+              <li>
+                <strong className="text-primary">Inicio</strong>: el precio en vivo con la rueda de
+                la fase estimada, el Altseason, la temperatura del mercado y el miedo y codicia.
               </li>
-            ))}
-          </ul>
-          <div>
-            <p className="text-xs font-semibold text-primary">Tramos del marcador</p>
-            <ul className="mt-1 space-y-1">
-              {CLASSIFICATIONS.map((c, i) => (
-                <li key={c.label} className="text-[11px] leading-relaxed text-muted">
-                  <span className="font-mono text-secondary">
-                    {i === 0 ? 0 : CLASSIFICATIONS[i - 1]!.max + 1}–{c.max}
-                  </span>{' '}
-                  <strong className="text-secondary">{c.label}</strong>: {c.summary}
+              <li>
+                <strong className="text-primary">Ciclos</strong>: el ciclo de Bitcoin con su histórico
+                de halvings (incluido el ciclo en curso), las señales de rotación hacia altcoins y la
+                comparativa entre ambos relojes y entre ciclos.
+              </li>
+              <li>
+                <strong className="text-primary">Temperatura</strong>: la temperatura del mercado,
+                con su termómetro y su desglose por bloques (en Inicio va un resumen).
+              </li>
+              <li>
+                <strong className="text-primary">Análisis</strong>: todos los indicadores
+                desplegados, cada bloque plegable por separado.
+              </li>
+            </ul>
+            <p>
+              En el ordenador (desde 1024 px de ancho) no hay pestañas: todo va en una sola hoja,
+              repartido en columnas según el tamaño del monitor, sin repetir ningún cuadro y siempre
+              desplegado. Cada cuadro está en su zona (Ciclos, Temperatura y Análisis), igual que en
+              las pestañas del móvil. El menú de la barra superior baja a cada zona, «Inicio» sube
+              arriba del todo y los ajustes se abren en un panel aparte.
+            </p>
+            <p className="rounded-xl border border-bear/20 bg-bear/5 p-3 text-xs">
+              Ninguna cifra de la aplicación predice el precio. Describen lo que está pasando; la
+              decisión y el riesgo son tuyos.
+            </p>
+          </Section>
+          <Section title="Cómo se lee la frescura de un dato" subtitle="Las seis etiquetas">
+            <p>
+              La etiqueta describe la frecuencia REAL de la fuente, no lo reciente que sea la última
+              consulta. Un índice que se publica una vez al día es «Diario» aunque se acabe de pedir.
+            </p>
+            <ul className="space-y-2">
+              {FRESHNESS.map((f) => (
+                <li key={f.state} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <FreshnessTag freshness={f.state} compact />
+                  <span className="min-w-0 flex-1 text-xs leading-relaxed text-muted">
+                    {f.meaning}
+                  </span>
                 </li>
               ))}
             </ul>
-          </div>
-        </Section>
+          </Section>
+          <Section title="Cómo leer cada gráfico" subtitle="Las ideas que antes iban sueltas entre los cuadros">
+            <p>
+              Aquí está todo lo interpretativo. En las pantallas de datos solo quedan cifras y
+              gráficos; lo que sigue es cómo se leen, y ninguna de estas frases es una previsión.
+            </p>
 
-        <Section title="Bitcoin frente a las altcoins" subtitle="Cómo se lee la comparativa de ciclos">
-          <p>
-            Son dos relojes distintos que no marcan la misma hora. El de Bitcoin lo fija el halving y
-            su recorrido entre el suelo y el máximo del ciclo; el de las altcoins, la rotación de
-            capital que mide el Altseason Score.
-          </p>
-          <p>
-            Históricamente la rotación hacia altcoins ha llegado <strong className="text-primary">
-            después</strong> del tramo fuerte de Bitcoin: ocurrió en los ciclos de 2017 y 2021. Por
-            eso la lectura conjunta se fija en si los dos relojes van sincronizados o desfasados. Que
-            el patrón se haya repetido no garantiza que vuelva a hacerlo: describe la situación, no
-            es una previsión ni una recomendación.
-          </p>
-          <p>
-            «A la misma altura del ciclo» compara cada ciclo en el mismo punto de su reloj —los días
-            que lleva el último halving— en lugar de suelo contra techo, que ya está en el histórico
-            de halvings. Cuatro ciclos son una muestra muy pequeña: sirve de contexto, no para
-            calcular un objetivo.
-          </p>
-          <p className="text-xs">
-            No existe una serie gratuita de dominancia ni de amplitud de altcoins que llegue a 2017,
-            así que la comparación entre ciclos se limita a Bitcoin.
-          </p>
-        </Section>
+            <div className="space-y-3">
+              {READINGS.map((r) => (
+                <div key={r.block} className="rounded-xl border border-white/10 bg-white/5 p-3">
+                  <p className="text-xs font-semibold text-btc">{r.block}</p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-muted">{r.reading}</p>
+                </div>
+              ))}
+            </div>
 
-        <Section title="Cómo leer cada gráfico" subtitle="Las ideas que antes iban sueltas entre los cuadros">
-          <p>
-            Aquí está todo lo interpretativo. En las pantallas de datos solo quedan cifras y
-            gráficos; lo que sigue es cómo se leen, y ninguna de estas frases es una previsión.
-          </p>
-
-          <div className="space-y-3">
-            {READINGS.map((r) => (
-              <div key={r.block} className="rounded-xl border border-white/10 bg-white/5 p-3">
-                <p className="text-xs font-semibold text-btc">{r.block}</p>
-                <p className="mt-1 text-[11px] leading-relaxed text-muted">{r.reading}</p>
-              </div>
-            ))}
-          </div>
-
-          <p className="rounded-xl border border-bear/20 bg-bear/5 p-3 text-xs">
-            Ninguna de estas lecturas marca suelos ni techos. Describen lo que ha ocurrido antes,
-            que es la única cosa que se puede medir.
-          </p>
-        </Section>
-
-        <Section title="Indicadores macro" subtitle="Por qué están estos y cómo se leen">
-          <p>
-            Cada indicador está porque ayuda a leer la liquidez, el ciclo económico, la política
-            monetaria o el apetito por riesgo, que es lo que mueve a Bitcoin y, detrás, a las
-            altcoins. Lo que no cumple eso no entra, aunque haya dato disponible.
-          </p>
-          <p>
-            El punto de color de cada ficha dice si, ahora, ese dato favorece (verde), perjudica
-            (rojo) o es neutro para los activos de riesgo. Usa el valor y su tendencia: para Bitcoin
-            pesa más hacia dónde va la liquidez que su nivel exacto.
-          </p>
-          {MACRO_GUIDE.map((g) => (
-            <div key={g.grupo}>
-              <p className="text-xs font-semibold text-primary">{g.grupo}</p>
-              <ul className="mt-1 space-y-1.5">
-                {g.items.map((it) => (
-                  <li key={it.nombre} className="rounded-lg border border-white/10 bg-white/5 p-2.5">
-                    <p className="text-xs font-semibold text-secondary">{it.nombre}</p>
-                    <p className="mt-0.5 text-[11px] leading-relaxed text-muted">{it.porQue}</p>
-                    <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
-                      <span className="font-semibold text-secondary">Lectura: </span>
-                      {it.lectura}
+            <p className="rounded-xl border border-bear/20 bg-bear/5 p-3 text-xs">
+              Ninguna de estas lecturas marca suelos ni techos. Describen lo que ha ocurrido antes,
+              que es la única cosa que se puede medir.
+            </p>
+          </Section>
+        </Grupo>
+        <Grupo titulo="Bitcoin">
+          <Section title="Fase del ciclo de Bitcoin" subtitle="Cómo se decide, y por qué cambia sola">
+            <p>
+              La fase no es un texto fijo: se recalcula cada vez que llegan datos nuevos con la caída
+              desde el máximo histórico, la tendencia, el RSI de 14 días y el Fear &amp; Greed. Las
+              reglas se evalúan en este orden y gana la primera que se cumple; una regla a la que le
+              falta un dato no se evalúa, en vez de rellenarlo.
+            </p>
+            <ul className="space-y-2">
+              {BTC_PHASE_RULES.map((r) => {
+                const f = BTC_PHASES[r.id];
+                return (
+                  <li key={r.id} className="rounded-lg border border-white/10 bg-white/5 p-2.5">
+                    <p className="text-xs font-semibold" style={{ color: f.color }}>
+                      {f.emoji} {f.nombre}
                     </p>
-                    <p className="mt-0.5 font-mono text-[10px] text-muted">{it.frecuencia}</p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-muted">{r.regla}</p>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="text-xs">
+              En Ciclos → Ciclo BTC, la tarjeta «Fase actual» enseña el motivo concreto y las cifras
+              de ahora con las que se ha decidido.
+            </p>
+          </Section>
+          <Section title="Temperatura del mercado" subtitle="Cómo se calcula, en claro">
+            <p>
+              Cada bloque produce una nota de 0 a 100 a partir de sus propios datos y tiene un peso
+              fijo. La temperatura es la <strong className="text-primary">media ponderada</strong> de
+              esas notas, así que ningún dato suelto puede mover el resultado entero: como mucho mueve
+              su bloque. Se lee como un termómetro: 0 es un mercado frío, el contexto más favorable
+              (azul, sin riesgo), y 100 un mercado caliente en exceso, el riesgo máximo (rojo). Las
+              notas de los bloques se leen igual.
+            </p>
+            <p>
+              Los bloques y su peso: ciclo y distancia a máximos (22), tendencia técnica (18),
+              sentimiento (15), liquidez (15), derivados (12), riesgo y volatilidad (12) y red (6). La
+              liquidez junta las stablecoins con la{' '}
+              <strong className="text-primary">liquidez neta de la Fed</strong> (su variación en unas
+              ocho semanas) y la M2 interanual: lo que puntúa es si el dinero disponible crece o se
+              contrae.
+            </p>
+            <p>
+              Si una fuente no responde, su bloque queda{' '}
+              <strong className="text-primary">sin nota, no a cero</strong>. Tratar «no lo sé» como
+              «cero» falsearía la temperatura cada vez que fallara una API. En su lugar se reparte su peso
+              entre los bloques que sí tienen datos y se rebaja la confianza declarada, que se
+              muestra junto al número.
+            </p>
+            <p>
+              El desglose completo —la nota de cada bloque, su peso efectivo y los datos exactos que
+              ha usado— está en Temperatura, junto al termómetro.
+            </p>
+            <p>
+              En Temperatura hay dos tarjetas de evolución. «La fase del ciclo, día a día»
+              reconstruye la fase de cada día desde febrero de 2018 con las mismas reglas y los datos de
+              ese día (caída desde el mejor cierre hasta entonces, tendencia, RSI y Fear &amp; Greed,
+              que empieza en 2018). «Evolución de la temperatura» guarda un punto al día desde que se
+              activó: la temperatura no se reconstruye hacia atrás porque derivados, liquidez y macro
+              no tienen serie histórica.
+            </p>
+            <p className="rounded-xl border border-bear/20 bg-bear/5 p-3 text-xs">
+              La temperatura describe el contexto actual; no predice el precio ni elimina el riesgo de
+              nuevas caídas. No es una recomendación de inversión.
+            </p>
+          </Section>
+        </Grupo>
+        <Grupo titulo="Altcoins">
+          <Section title="Altseason Score" subtitle="Métricas, pesos y limitaciones">
+            <p>
+              Mide si el capital está rotando de Bitcoin hacia las altcoins. Cada métrica se
+              normaliza a 0-100 y se pondera; si una fuente no responde, su componente queda{' '}
+              <strong className="text-primary">sin nota, no a cero</strong>: su peso se reparte entre
+              los disponibles y baja la confianza declarada.
+            </p>
+            <ul className="space-y-2">
+              {method.components.map((c) => (
+                <li key={c.label} className="rounded-lg border border-white/10 bg-white/5 p-2.5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="min-w-0 truncate text-xs font-semibold text-primary">
+                      {c.label}
+                    </span>
+                    <span className="shrink-0 font-mono text-[11px] text-btc">{c.weightPct}%</span>
+                  </div>
+                  <p className="mt-1 text-[11px] leading-relaxed text-muted">{c.description}</p>
+                  <p className="mt-1 font-mono text-[10px] text-muted">{c.range}</p>
+                </li>
+              ))}
+            </ul>
+            <div>
+              <p className="text-xs font-semibold text-primary">Periodos</p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-muted">{method.periods}</p>
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-primary">Activos excluidos</p>
+              <ul className="mt-0.5 list-inside list-disc text-[11px] leading-relaxed text-muted">
+                {method.exclusions.map((e) => (
+                  <li key={e}>{e}</li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-primary">Penalizaciones</p>
+              <ul className="mt-0.5 list-inside list-disc text-[11px] leading-relaxed text-muted">
+                {method.penalties.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-primary">Limitaciones</p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
+                La variación histórica de la dominancia no la publica ninguna API gratuita: se deriva
+                de las capitalizaciones actuales y sus variaciones, y si la fuente no da un dato
+                fiable a 30 días se marca como no disponible en vez de estimarla. El peso efectivo de
+                cada componente y su valor de ahora mismo están en Ciclos → Altseason.
+              </p>
+            </div>
+          </Section>
+          <Section title="Fases del ciclo de altcoins" subtitle="Qué significa cada una y qué la haría cambiar">
+            <p>
+              El marcador de Altseason sitúa la rotación de capital en una de estas fases. En la
+              pantalla de Altseason solo quedan las señales a favor y en contra; aquí, lo que significa
+              cada fase y qué haría falta para avanzar o retroceder.
+            </p>
+            <ul className="space-y-2">
+              {Object.values(ALT_PHASES).map((f) => (
+                <li key={f.id} className="rounded-lg border border-white/10 bg-white/5 p-2.5">
+                  <p className="text-xs font-semibold text-primary">{f.label}</p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-muted">{f.description}</p>
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
+                    <span className="font-semibold text-bull">Para avanzar: </span>
+                    {f.next}
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
+                    <span className="font-semibold text-bear">Señal de retroceso: </span>
+                    {f.back}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            <div>
+              <p className="text-xs font-semibold text-primary">Tramos del marcador</p>
+              <ul className="mt-1 space-y-1">
+                {CLASSIFICATIONS.map((c, i) => (
+                  <li key={c.label} className="text-[11px] leading-relaxed text-muted">
+                    <span className="font-mono text-secondary">
+                      {i === 0 ? 0 : CLASSIFICATIONS[i - 1]!.max + 1}–{c.max}
+                    </span>{' '}
+                    <strong className="text-secondary">{c.label}</strong>: {c.summary}
                   </li>
                 ))}
               </ul>
             </div>
-          ))}
-          <div>
-            <p className="text-xs font-semibold text-primary">ISM y PMI</p>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
-              Los PMI de ISM y de S&amp;P Global son datos de pago: ISM dejó de publicarlos en FRED
-              en 2016 y S&amp;P Global no los ofrece gratis. En su lugar se usan las dos referencias
-              oficiales y gratuitas que miden lo mismo: la encuesta manufacturera de la Fed de
-              Filadelfia (un índice de difusión como el PMI, que lo anticipa) y el CFNAI de la Fed de
-              Chicago (actividad general, el equivalente a un PMI compuesto). No hay una alternativa
-              oficial y gratuita fiable para el PMI de servicios, así que no se muestra.
+          </Section>
+          <Section title="Bitcoin frente a las altcoins" subtitle="Cómo se lee la comparativa de ciclos">
+            <p>
+              Son dos relojes distintos que no marcan la misma hora. El de Bitcoin lo fija el halving y
+              su recorrido entre el suelo y el máximo del ciclo; el de las altcoins, la rotación de
+              capital que mide el Altseason Score.
             </p>
-          </div>
-          <div>
-            <p className="text-xs font-semibold text-primary">Frescura</p>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
-              Cada serie se revisa según su frecuencia real: las diarias cada hora, las semanales
-              cada 3 horas y las mensuales cada 6. Así un dato nuevo aparece el mismo día en que se
-              publica, sin pedir cada minuto lo que sale una vez al mes. Cada ficha enseña la fecha
-              del dato —no la de la consulta— y, si FRED falla, el último dato bueno con su fecha
-              real; las series que no se pueden obtener se nombran en vez de desaparecer.
+            <p>
+              Históricamente la rotación hacia altcoins ha llegado <strong className="text-primary">
+              después</strong> del tramo fuerte de Bitcoin: ocurrió en los ciclos de 2017 y 2021. Por
+              eso la lectura conjunta se fija en si los dos relojes van sincronizados o desfasados. Que
+              el patrón se haya repetido no garantiza que vuelva a hacerlo: describe la situación, no
+              es una previsión ni una recomendación.
             </p>
-          </div>
-        </Section>
-
-        <Section title="Glosario" subtitle="Qué significa cada término">
-          <dl className="space-y-2.5">
-            {GLOSSARY.map((g) => (
-              <div key={g.term}>
-                <dt className="text-xs font-semibold text-primary">{g.term}</dt>
-                <dd className="mt-0.5 text-[11px] leading-relaxed text-muted">{g.definition}</dd>
+            <p>
+              «A la misma altura del ciclo» compara cada ciclo en el mismo punto de su reloj —los días
+              que lleva el último halving— en lugar de suelo contra techo, que ya está en el histórico
+              de halvings. Cuatro ciclos son una muestra muy pequeña: sirve de contexto, no para
+              calcular un objetivo.
+            </p>
+            <p className="text-xs">
+              No existe una serie gratuita de dominancia ni de amplitud de altcoins que llegue a 2017,
+              así que la comparación entre ciclos se limita a Bitcoin.
+            </p>
+          </Section>
+        </Grupo>
+        <Grupo titulo="Macroeconomía">
+          <Section title="Indicadores macro" subtitle="Por qué están estos y cómo se leen">
+            <p>
+              Cada indicador está porque ayuda a leer la liquidez, el ciclo económico, la política
+              monetaria o el apetito por riesgo, que es lo que mueve a Bitcoin y, detrás, a las
+              altcoins. Lo que no cumple eso no entra, aunque haya dato disponible.
+            </p>
+            <p>
+              El punto de color de cada ficha dice si, ahora, ese dato favorece (verde), perjudica
+              (rojo) o es neutro para los activos de riesgo. Usa el valor y su tendencia: para Bitcoin
+              pesa más hacia dónde va la liquidez que su nivel exacto.
+            </p>
+            {MACRO_GUIDE.map((g) => (
+              <div key={g.grupo}>
+                <p className="text-xs font-semibold text-primary">{g.grupo}</p>
+                <ul className="mt-1 space-y-1.5">
+                  {g.items.map((it) => (
+                    <li key={it.nombre} className="rounded-lg border border-white/10 bg-white/5 p-2.5">
+                      <p className="text-xs font-semibold text-secondary">{it.nombre}</p>
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-muted">{it.porQue}</p>
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
+                        <span className="font-semibold text-secondary">Lectura: </span>
+                        {it.lectura}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[10px] text-muted">{it.frecuencia}</p>
+                    </li>
+                  ))}
+                </ul>
               </div>
             ))}
-          </dl>
-        </Section>
-
-        <Section title="Fuentes de datos" subtitle="Quién sirve cada bloque y con qué respaldo">
-          <p>
-            Todas son públicas y gratuitas. Cuando un proveedor bloquea o cae, se prueba el
-            siguiente de la cadena y la aplicación indica cuál respondió de verdad; lo que no se
-            puede obtener queda como «no disponible», nunca inventado.
-          </p>
-          <dl className="space-y-2.5">
-            {SOURCES.map((s) => (
-              <div key={s.block}>
-                <dt className="text-xs font-semibold text-primary">{s.block}</dt>
-                <dd className="mt-0.5 text-[11px] leading-relaxed text-muted">{s.detail}</dd>
-              </div>
-            ))}
-          </dl>
-        </Section>
-
-        <Section
-          title="Aviso legal"
-          subtitle="Información educativa, no asesoramiento financiero"
-          icon={<ShieldAlert size={16} className="text-btc" aria-hidden="true" />}
-        >
-          <p>
-            Ciclos Crypto presenta datos de mercado, estimaciones e indicadores históricos con fines
-            exclusivamente informativos y educativos. Nada de lo mostrado constituye una
-            recomendación de compra, venta o mantenimiento de Bitcoin ni de ningún otro activo.
-          </p>
-          <p>
-            Los datos históricos no garantizan resultados futuros. Bitcoin es un activo
-            extremadamente volátil: su precio puede caer de forma rápida y prolongada, y puedes
-            perder parte o la totalidad del capital invertido.
-          </p>
-          <p>
-            Las métricas pueden contener retrasos, errores de proveedor, periodos sin datos o
-            cálculos aproximados. Comprueba siempre la información en varias fuentes, realiza tu
-            propia investigación y consulta a un profesional autorizado antes de tomar decisiones
-            financieras.
-          </p>
-          <p className="rounded-2xl border border-btc/20 bg-btc/5 p-3.5 font-semibold text-primary">
-            No inviertas dinero que no puedas permitirte perder y define previamente tu tolerancia
-            al riesgo.
-          </p>
-        </Section>
+            <div>
+              <p className="text-xs font-semibold text-primary">ISM y PMI</p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
+                Los PMI de ISM y de S&amp;P Global son datos de pago: ISM dejó de publicarlos en FRED
+                en 2016 y S&amp;P Global no los ofrece gratis. En su lugar se usan las dos referencias
+                oficiales y gratuitas que miden lo mismo: la encuesta manufacturera de la Fed de
+                Filadelfia (un índice de difusión como el PMI, que lo anticipa) y el CFNAI de la Fed de
+                Chicago (actividad general, el equivalente a un PMI compuesto). No hay una alternativa
+                oficial y gratuita fiable para el PMI de servicios, así que no se muestra.
+              </p>
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-primary">Frescura</p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
+                Cada serie se revisa según su frecuencia real: las diarias cada hora, las semanales
+                cada 3 horas y las mensuales cada 6. Así un dato nuevo aparece el mismo día en que se
+                publica, sin pedir cada minuto lo que sale una vez al mes. Cada ficha enseña la fecha
+                del dato —no la de la consulta— y, si FRED falla, el último dato bueno con su fecha
+                real; las series que no se pueden obtener se nombran en vez de desaparecer.
+              </p>
+            </div>
+          </Section>
+        </Grupo>
+        <Grupo titulo="Referencia">
+          <Section title="Glosario" subtitle="Qué significa cada término">
+            <dl className="space-y-2.5">
+              {GLOSSARY.map((g) => (
+                <div key={g.term}>
+                  <dt className="text-xs font-semibold text-primary">{g.term}</dt>
+                  <dd className="mt-0.5 text-[11px] leading-relaxed text-muted">{g.definition}</dd>
+                </div>
+              ))}
+            </dl>
+          </Section>
+          <Section title="Fuentes de datos" subtitle="Quién sirve cada bloque y con qué respaldo">
+            <p>
+              Todas son públicas y gratuitas. Cuando un proveedor bloquea o cae, se prueba el
+              siguiente de la cadena y la aplicación indica cuál respondió de verdad; lo que no se
+              puede obtener queda como «no disponible», nunca inventado.
+            </p>
+            <dl className="space-y-2.5">
+              {SOURCES.map((s) => (
+                <div key={s.block}>
+                  <dt className="text-xs font-semibold text-primary">{s.block}</dt>
+                  <dd className="mt-0.5 text-[11px] leading-relaxed text-muted">{s.detail}</dd>
+                </div>
+              ))}
+            </dl>
+          </Section>
+          <Section
+            title="Aviso legal"
+            subtitle="Información educativa, no asesoramiento financiero"
+            icon={<ShieldAlert size={16} className="text-btc" aria-hidden="true" />}
+          >
+            <p>
+              Ciclos Crypto presenta datos de mercado, estimaciones e indicadores históricos con fines
+              exclusivamente informativos y educativos. Nada de lo mostrado constituye una
+              recomendación de compra, venta o mantenimiento de Bitcoin ni de ningún otro activo.
+            </p>
+            <p>
+              Los datos históricos no garantizan resultados futuros. Bitcoin es un activo
+              extremadamente volátil: su precio puede caer de forma rápida y prolongada, y puedes
+              perder parte o la totalidad del capital invertido.
+            </p>
+            <p>
+              Las métricas pueden contener retrasos, errores de proveedor, periodos sin datos o
+              cálculos aproximados. Comprueba siempre la información en varias fuentes, realiza tu
+              propia investigación y consulta a un profesional autorizado antes de tomar decisiones
+              financieras.
+            </p>
+            <p className="rounded-2xl border border-btc/20 bg-btc/5 p-3.5 font-semibold text-primary">
+              No inviertas dinero que no puedas permitirte perder y define previamente tu tolerancia
+              al riesgo.
+            </p>
+          </Section>
+        </Grupo>
       </div>
     </CollapsibleCard>
   );
 }
 
 /** Apartado plegable. Todos empiezan cerrados: la lista completa cabe en una pantalla. */
+/** Un tema de Información (Lo básico, Bitcoin…) con sus apartados plegables. */
+function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={id} data-tema>
+      <p id={id} className="px-4 pb-1 pt-4 text-[11px] font-bold uppercase tracking-wider text-btc sm:px-5">
+        {titulo}
+      </p>
+      <div className="divide-y divide-white/10">{children}</div>
+    </div>
+  );
+}
+
 function Section({
   title,
   subtitle,
@@ -784,31 +799,12 @@ function Section({
   icon?: ReactNode;
   children: ReactNode;
 }) {
-  // Cerradas de inicio: son textos largos que no todo el mundo quiere leer.
+  // Cerradas de inicio, también en escritorio: son textos largos que no todo el
+  // mundo quiere leer.
   const [open, setOpen] = useState(() => collapsiblePreference() ?? false);
-
-  // En escritorio todo va desplegado y fijo, como el resto de cuadros.
-  const fija = useTarjetasFijas();
 
   // También obedecen al botón de plegar/desplegar todo de la barra superior.
   useEffect(() => subscribeCollapsibles(setOpen), []);
-
-  if (fija) {
-    return (
-      <section>
-        <div className="px-4 py-3 sm:px-5">
-          <h4 className="flex items-center gap-1.5 text-sm font-bold text-primary">
-            {icon}
-            {title}
-          </h4>
-          <span className="mt-0.5 block text-xs leading-tight text-muted">{subtitle}</span>
-        </div>
-        <div className="space-y-2.5 px-4 pb-4 text-sm leading-relaxed text-secondary sm:px-5 sm:pb-5">
-          {children}
-        </div>
-      </section>
-    );
-  }
 
   return (
     <details className="group" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>

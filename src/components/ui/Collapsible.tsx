@@ -75,6 +75,11 @@ interface CollapsibleCardProps {
   className?: string;
   /** Para enlazar a la tarjeta desde otra pestaña (navegación con ancla). */
   id?: string;
+  /**
+   * Se pliega también en escritorio, donde los cuadros van fijos: solo para
+   * textos largos de consulta (Información, en Ajustes), no para datos.
+   */
+  plegableEnEscritorio?: boolean;
 }
 
 export function CollapsibleCard({
@@ -90,6 +95,7 @@ export function CollapsibleCard({
   titleClassName = 'text-btc',
   className,
   id,
+  plegableEnEscritorio = false,
 }: CollapsibleCardProps) {
   // Se fija al montar y no cambia: si React reescribiera este atributo en cada
   // repintado, pisaría lo que el usuario acabara de abrir a mano.
@@ -102,7 +108,7 @@ export function CollapsibleCard({
   // Cambiar el atributo dispara el evento `toggle` del propio <details>, así
   // que la flecha se entera sola: no hace falta tocar aquí el estado.
   const verBadge = badge != null && (!badgeSoloCerrada || !open);
-  const fija = useTarjetasFijas();
+  const fija = useTarjetasFijas() && !plegableEnEscritorio;
 
   useEffect(() => {
     if (fija) return;

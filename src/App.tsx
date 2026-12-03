@@ -153,8 +153,9 @@ function CuadrosAjustes({
   const items: { clave: string; nodo: ReactNode }[] = [
     { clave: 'ajustes', nodo: <SettingsView theme={theme} onToggleTheme={onToggleTheme} refreshing={refreshing} onRefresh={onRefresh} /> },
     { clave: 'alertas', nodo: <AlertsCard /> },
-    { clave: 'informacion', nodo: <InfoView /> },
     { clave: 'desarrollador', nodo: <DeveloperCard /> },
+    // Al final del todo y cerrada: texto de consulta, no un ajuste.
+    { clave: 'informacion', nodo: <InfoView /> },
   ];
   if (!enPanel) return <Columnas items={items} />;
   return (

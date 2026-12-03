@@ -1,20 +1,23 @@
-import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, Globe, Mail, Send, Wallet } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ArrowUpRight, Check, Copy, Globe, HeartHandshake, Mail, MessagesSquare, Send, Wallet } from 'lucide-react';
 import { CollapsibleCard } from '@/components/ui/Collapsible';
 import { cx } from '@/lib/format';
 
 // =============================================================================
 // Ajustes → «Desarrollado por CrypticWolf».
 //
-// Bloque de autoría, apoyo al proyecto y contacto. Usa las piezas que ya tiene
-// la aplicación (tarjeta plegable, subtarjetas, tipografías y colores), así que
-// no introduce estilos nuevos ni dependencias: los logotipos de Ethereum,
-// Solana y Telegram van como SVG en línea, porque el juego de iconos del
-// proyecto (lucide) no incluye marcas.
+// Quién hace la aplicación, cómo apoyarla y cómo contactar. Usa las piezas que
+// ya tiene la aplicación (tarjeta plegable, subtarjetas, tipografías y
+// colores): los logotipos de Ethereum y Solana van como SVG en línea, porque el
+// juego de iconos del proyecto (lucide) no incluye marcas.
 //
-// La dirección se muestra COMPLETA y parte por caracteres (`break-all`): a
-// 320 px una cadena de 44 caracteres no cabe de otra forma, y cortarla con
-// puntos suspensivos dejaría al usuario sin poder comprobar lo que copia.
+// Los enlaces llevan su nombre y su dirección a la vista, no solo un icono: en
+// el móvil no hay «pasar el ratón» que explique adónde lleva cada uno.
+//
+// La dirección de cada cartera se muestra COMPLETA y parte por caracteres
+// (`break-all`): a 320 px una cadena de 44 caracteres no cabe de otra forma, y
+// cortarla con puntos suspensivos dejaría al usuario sin poder comprobar lo que
+// copia.
 // =============================================================================
 
 const WALLETS = [
@@ -49,28 +52,36 @@ const WALLETS = [
   },
 ] as const;
 
-const LINKS = [
+const LINKS: { label: string; detalle: string; href: string; color: string; icon: ReactNode }[] = [
   {
     label: 'Telegram',
+    detalle: 't.me/CryptoAtalaya',
     href: 'https://t.me/CryptoAtalaya',
-    icon: <Send size={18} aria-hidden="true" />,
+    color: '#229ed9',
+    icon: <Send size={17} aria-hidden="true" />,
   },
   {
-    label: 'CryptoAtalaya.com',
+    label: 'Web',
+    detalle: 'cryptoatalaya.com',
     href: 'https://cryptoatalaya.com/',
-    icon: <Globe size={18} aria-hidden="true" />,
+    color: '#f7931a',
+    icon: <Globe size={17} aria-hidden="true" />,
   },
   {
-    label: 'Crypto Portfolio Pro',
-    href: 'https://crypticwolf-apps.github.io/crypto-portfolio-pro/',
-    icon: <Wallet size={18} aria-hidden="true" />,
+    label: 'Cartera',
+    detalle: 'cartera.cryptoatalaya.com',
+    href: 'https://cartera.cryptoatalaya.com/',
+    color: '#10b981',
+    icon: <Wallet size={17} aria-hidden="true" />,
   },
   {
-    label: 'Contacto',
-    href: 'mailto:crypticwolfoficial@gmail.com',
-    icon: <Mail size={18} aria-hidden="true" />,
+    label: 'Correo',
+    detalle: 'cryptoatalaya@gmail.com',
+    href: 'mailto:cryptoatalaya@gmail.com',
+    color: '#8b5cf6',
+    icon: <Mail size={17} aria-hidden="true" />,
   },
-] as const;
+];
 
 export function DeveloperCard() {
   const [copied, setCopied] = useState<string | null>(null);
@@ -110,20 +121,33 @@ export function DeveloperCard() {
   return (
     <CollapsibleCard
       title="Desarrollado por CrypticWolf"
-      subtitle="Acerca del proyecto, apoyo y contacto"
+      subtitle="Quién hace Ciclos Crypto, cómo apoyarlo y contacto"
       titleClassName="text-primary"
     >
-      <p className="text-sm leading-relaxed text-secondary">
-        Gracias por utilizar nuestra aplicación. Este proyecto ha sido desarrollado de forma
-        independiente con el objetivo de seguir creando herramientas útiles dentro del ecosistema
-        Bitcoin, blockchain y criptomonedas.
-      </p>
-      <p className="mt-2 text-sm leading-relaxed text-secondary">
-        Si Ciclos Crypto te resulta útil, puedes apoyar su desarrollo y ayudar a impulsar futuras
-        mejoras.
+      {/* Presentación */}
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden="true"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-400 to-amber-600 text-base font-black tracking-tight text-white shadow-lg shadow-orange-500/25"
+        >
+          CW
+        </span>
+        <span className="min-w-0">
+          <span className="block text-base font-bold leading-tight text-primary">CrypticWolf</span>
+          <span className="mt-0.5 block text-xs leading-snug text-muted">
+            Herramientas independientes para Bitcoin y cripto, en español
+          </span>
+        </span>
+      </div>
+      <p className="mt-3 text-sm leading-relaxed text-secondary">
+        Ciclos Crypto es un proyecto independiente: datos públicos, explicados con calma y sin
+        ruido, para seguir el ciclo de Bitcoin y de las altcoins. Si te resulta útil, puedes apoyar
+        su desarrollo; cada aportación ayuda a mantenerlo y a seguir mejorándolo.
       </p>
 
-      <p className="mt-5 text-xs font-semibold uppercase tracking-wider text-muted">
+      {/* Apoyo */}
+      <p className="mt-5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
+        <HeartHandshake size={14} aria-hidden="true" className="text-btc" />
         Apoya el desarrollo
       </p>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -177,25 +201,51 @@ export function DeveloperCard() {
         {copied ? 'Dirección copiada' : ''}
       </p>
 
-      <div className="mt-4 flex items-center justify-center gap-3 border-t border-white/10 pt-4">
-        {LINKS.map((l) => (
-          <a
-            key={l.label}
-            href={l.href}
-            target={l.href.startsWith('mailto:') ? undefined : '_blank'}
-            rel="noreferrer noopener"
-            title={l.label}
-            aria-label={l.label}
-            className="liquid-action group relative flex h-11 w-11 items-center justify-center rounded-xl text-secondary transition-all duration-200 hover:-translate-y-0.5 hover:text-btc"
-          >
-            {l.icon}
-            {/* Tooltip propio: el nativo tarda un segundo largo en aparecer. */}
-            <span className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-white/10 bg-black/80 px-2 py-1 text-[11px] text-primary opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-              {l.label}
-            </span>
-          </a>
-        ))}
-      </div>
+      {/* Contacto y proyectos */}
+      <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
+        <MessagesSquare size={14} aria-hidden="true" className="text-btc" />
+        Contacto y proyectos
+      </p>
+      <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+        {LINKS.map((l) => {
+          const correo = l.href.startsWith('mailto:');
+          return (
+            <li key={l.label} className="min-w-0">
+              <a
+                href={l.href}
+                target={correo ? undefined : '_blank'}
+                rel="noreferrer noopener"
+                className="liquid-subcard group flex min-h-14 items-center gap-3 rounded-xl p-3 transition-colors hover:border-orange-400/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+              >
+                <span
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
+                  style={{ background: `${l.color}1f`, color: l.color }}
+                >
+                  {l.icon}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold leading-tight text-primary">{l.label}</span>
+                  <span className="mt-0.5 block truncate text-[11px] leading-tight text-muted">{l.detalle}</span>
+                </span>
+                {correo ? (
+                  <Mail size={15} aria-hidden="true" className="shrink-0 text-muted transition-colors group-hover:text-btc" />
+                ) : (
+                  <ArrowUpRight
+                    size={16}
+                    aria-hidden="true"
+                    className="shrink-0 text-muted transition-colors group-hover:text-btc"
+                  />
+                )}
+                {!correo && <span className="sr-only"> (se abre en otra pestaña)</span>}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+
+      <p className="mt-4 border-t border-white/10 pt-3 text-center text-[11px] text-muted">
+        © {new Date().getFullYear()} CrypticWolf · Ciclos Crypto
+      </p>
     </CollapsibleCard>
   );
 }

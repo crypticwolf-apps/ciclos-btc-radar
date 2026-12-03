@@ -10,10 +10,12 @@ Vercel en `api/`). Se publica en https://ciclos.cryptoatalaya.com.
   cada tarjeta es un `CollapsibleCard` (o `ChartCard`, que lo usa): nunca un
   `Card` suelto. Solo la pantalla de Inicio lleva tarjetas fijas. La prueba e2e
   «fuera de Inicio, todos los cuadros se pueden plegar» lo vigila. Cuadros
-  abiertos de serie, salvo los de Ajustes que ya nacen cerrados.
+  abiertos de serie, salvo Alertas e Información en Ajustes, que nacen cerrados.
 - **En escritorio, todo siempre desplegado y fijo**: los mismos `CollapsibleCard`
   se dibujan sin plegarse dentro de `TarjetasFijas` (la hoja y el panel de
-  Ajustes), y el botón de plegar todo no sale.
+  Ajustes), y el botón de plegar todo no sale. Única excepción: Información,
+  al final de Ajustes, se pliega también en escritorio (`plegableEnEscritorio`)
+  y nace cerrada, con sus apartados agrupados por temas y cerrados.
 - Todo se ve bien en claro y en oscuro (variables CSS de `html.dark`) y en el
   móvil (390 px) sin desbordar.
 - **Cuando falta un dato, el cuadro no desaparece ni enseña un 0**: conserva su
