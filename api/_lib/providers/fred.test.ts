@@ -14,7 +14,7 @@ vi.mock('../cache.js', () => ({
 const env: Record<string, string | undefined> = { FRED_API_KEY: 'clave' };
 vi.mock('../runtimeEnv.js', () => ({ readEnv: (k: string) => env[k] }));
 
-const { DEFS, getMacro, netLiquidity, scaleToBillions, summarize, yoy } = await import('./fred.js');
+const { DEFS, getMacro, getMacroHistory, monthlyChange, netLiquidity, scaleToBillions, semanal, summarize, yoy } = await import('./fred.js');
 
 /** Serie mensual ascendente desde `start` (YYYY-MM), con un valor por mes. */
 function monthly(start: string, values: number[]) {
@@ -144,9 +144,16 @@ describe('getMacro', () => {
     }
     const n = id === 'RRPONTSYD' ? 160 : 40;
     const weekly = ['WALCL', 'WTREGEN', 'NFCI'].includes(id);
-    const monthlySeries = ['M2SL', 'CPIAUCSL', 'UNRATE', 'CFNAIMA3', 'GACDFSA066MSFRBPHI'].includes(id);
-    const stepDays = monthlySeries ? 30 : weekly ? 7 : 1;
-    const base: Record<string, number> = { WALCL: 6_600_000, WTREGEN: 800_000, RRPONTSYD: 30, M2SL: 21_000, CPIAUCSL: 320 };
+    const monthlySeries = [
+      'M2SL', 'CPIAUCSL', 'UNRATE', 'CFNAIMA3', 'GACDFSA066MSFRBPHI',
+      'CPILFESL', 'PCEPILFE', 'PPIFIS', 'PAYEMS', 'CES0500000003',
+    ].includes(id);
+    const quarterly = id === 'A191RL1Q225SBEA';
+    const stepDays = quarterly ? 91 : monthlySeries ? 30 : weekly ? 7 : 1;
+    const base: Record<string, number> = {
+      WALCL: 6_600_000, WTREGEN: 800_000, RRPONTSYD: 30, M2SL: 21_000, CPIAUCSL: 320,
+      PAYEMS: 159_000, CES0500000003: 36,
+    };
     const end = Date.parse('2026-10-01T00:00:00Z');
     const observations = Array.from({ length: n }, (_, i) => ({
       date: new Date(end - i * stepDays * 86_400_000).toISOString().slice(0, 10),
@@ -194,5 +201,111 @@ describe('getMacro', () => {
     expect(data.series).toEqual([]);
     expect(meta.status).toBe('locked');
     expect(fetchJson).not.toHaveBeenCalled();
+  });
+});
+
+describe('nóminas: empleos creados en el mes', () => {
+  it('resta el mes anterior, solo entre meses consecutivos', () => {
+    const niveles = [
+      { date: '2026-06-01', value: 159_000 },
+      { date: '2026-07-01', value: 159_150 },
+      // falta agosto
+      { date: '2026-09-01', value: 159_400 },
+      { date: '2026-10-01', value: 159_420 },
+    ];
+    expect(monthlyChange(niveles)).toEqual([
+      { date: '2026-07-01', value: 150 },
+      { date: '2026-10-01', value: 20 },
+    ]);
+  });
+});
+
+describe('histórico de un indicador diario', () => {
+  it('se queda con un punto por semana, el último de cada una', () => {
+    const dias = daily('2026-10-04', 14, (i) => i);
+    const semanas = semanal(dias);
+    expect(semanas.length).toBeLessThanOrEqual(3);
+    expect(semanas[semanas.length - 1]).toEqual(dias[dias.length - 1]);
+  });
+});
+
+describe('fuente oficial (BLS / BEA) con FRED de respaldo', () => {
+  beforeEach(() => {
+    fetchJson.mockReset();
+    env.FRED_API_KEY = 'clave';
+    env.BLS_API_KEY = 'bls';
+    env.BEA_API_KEY = undefined;
+  });
+
+  /** Respuesta del BLS para una serie: meses de 2024 a 2026 con el valor que se pida. */
+  function bls(serie: string, valor: (i: number) => number) {
+    const data = [];
+    for (let i = 0; i < 34; i++) {
+      const d = new Date(Date.UTC(2024, i, 1));
+      data.push({ year: String(d.getUTCFullYear()), period: `M${String(d.getUTCMonth() + 1).padStart(2, '0')}`, value: String(valor(i)) });
+    }
+    data.push({ year: '2025', period: 'M13', value: '999' }); // media anual: se ignora
+    return { status: 'REQUEST_SUCCEEDED', Results: { series: [{ seriesID: serie, data: data.reverse() }] } };
+  }
+
+  function respuesta(url: string, opts?: { body?: string }) {
+    if (url.startsWith('https://api.bls.gov')) {
+      const serie = JSON.parse(opts!.body!).seriesid[0] as string;
+      return bls(serie, (i) => 300 * (1 + 0.003 * i));
+    }
+    const id = new URL(url).searchParams.get('series_id')!;
+    if (url.includes('/fred/series?')) return { seriess: [{ units: 'Millions of U.S. Dollars' }] };
+    const end = Date.parse('2026-10-01T00:00:00Z');
+    return {
+      observations: Array.from({ length: 40 }, (_, i) => ({
+        date: new Date(end - i * 30 * 86_400_000).toISOString().slice(0, 10),
+        value: String((id === 'PAYEMS' ? 159_000 : 2) * (1 + 0.001 * (40 - i))),
+      })),
+    };
+  }
+
+  it('con clave, el IPC subyacente sale del BLS y lo dice', async () => {
+    fetchJson.mockImplementation(async (url: string, opts?: { body?: string }) => respuesta(url, opts));
+    const { data } = await getMacro();
+    const ipc = data.series.find((s) => s.id === 'ipc-subyacente')!;
+    expect(ipc.source).toBe('BLS');
+    // ≈ +3,7 % interanual con un 0,3 % al mes.
+    expect(ipc.value).toBeGreaterThan(3);
+    expect(ipc.value).toBeLessThan(4.5);
+    // La PCE (BEA, sin clave) sale de FRED.
+    expect(data.series.find((s) => s.id === 'pce-subyacente')!.source).toBe('FRED');
+  });
+
+  it('si el BLS falla, el dato sale de FRED', async () => {
+    fetchJson.mockImplementation(async (url: string, opts?: { body?: string }) => {
+      if (url.startsWith('https://api.bls.gov')) throw new Error('HTTP 503');
+      return respuesta(url, opts);
+    });
+    const { data } = await getMacro();
+    for (const id of ['ipc-subyacente', 'ppi', 'nominas', 'salarios']) {
+      expect(data.missing.map((m) => m.id)).not.toContain(id);
+      expect(data.series.find((s) => s.id === id)!.source).toBe('FRED');
+    }
+  });
+
+  it('una cifra oficial absurda se descarta y se usa FRED', async () => {
+    fetchJson.mockImplementation(async (url: string, opts?: { body?: string }) => {
+      if (url.startsWith('https://api.bls.gov')) {
+        const serie = JSON.parse(opts!.body!).seriesid[0] as string;
+        // Niveles que se disparan: una interanual de miles por ciento.
+        return bls(serie, (i) => (i > 30 ? 30_000 : 300));
+      }
+      return respuesta(url, opts);
+    });
+    const { data } = await getMacro();
+    expect(data.series.find((s) => s.id === 'ipc-subyacente')!.source).toBe('FRED');
+  });
+
+  it('el histórico usa la misma cadena de fuentes', async () => {
+    fetchJson.mockImplementation(async (url: string, opts?: { body?: string }) => respuesta(url, opts));
+    const { data } = await getMacroHistory('salarios');
+    expect(data.source).toBe('BLS');
+    expect(data.points.length).toBeGreaterThan(5);
+    expect(data.points.every((p, i, all) => i === 0 || p.at > all[i - 1]!.at)).toBe(true);
   });
 });

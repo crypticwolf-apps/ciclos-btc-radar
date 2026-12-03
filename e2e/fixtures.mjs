@@ -40,12 +40,18 @@ export const macro = {
     m('liquidez', 'M2SL', 'Masa monetaria M2', 'liquidez', 'pct', '% interanual', 4.62, 4.41, '2026-07-01', 'vs mes anterior', 'sube', spark(2.9, 4.62), 'mensual', 'Mensual · la Fed lo publica hacia el 4.º martes del mes siguiente', '2026-08-01', { history: m2History }),
     m('liquidez-fed', 'WALCL−WTREGEN−RRPONTSYD', 'Liquidez neta de la Fed', 'liquidez', 'usd-bn', 'miles de millones $', 5784.2, 5741.6, '2026-09-23', 'vs semana anterior', 'sube', spark(5610, 5784, 26, 30), 'semanal', 'Semanal · cada jueves, con el balance del miércoles', '2026-09-30'),
     m('fedfunds', 'DFF', 'Tipo de la Fed', 'politica', 'pct', '%', 3.58, 3.83, '2026-09-01', 'vs hace 1 mes', 'baja', spark(4.08, 3.58, 30), 'diaria', 'Diaria · tipo efectivo del día anterior', '2026-10-01'),
-    m('inflacion', 'CPIAUCSL', 'Inflación (IPC)', 'politica', 'pct', '% interanual', 2.84, 2.91, '2026-07-01', 'vs mes anterior', 'estable', spark(3.1, 2.84, 13, 0.08), 'mensual', 'Mensual · hacia mediados del mes siguiente', '2026-08-01'),
+    m('inflacion', 'CPIAUCSL', 'Inflación (IPC)', 'inflacion', 'pct', '% interanual', 2.84, 2.91, '2026-07-01', 'vs mes anterior', 'estable', spark(3.1, 2.84, 13, 0.08), 'mensual', 'Mensual · hacia mediados del mes siguiente', '2026-08-01'),
+    m('ipc-subyacente', 'CPILFESL', 'IPC subyacente', 'inflacion', 'pct', '% interanual', 3.12, 3.18, '2026-07-01', 'vs mes anterior', 'baja', spark(3.5, 3.12, 13, 0.05), 'mensual', 'Mensual · hacia mediados del mes siguiente (BLS)', '2026-08-01', { source: 'BLS' }),
+    m('pce-subyacente', 'PCEPILFE', 'Inflación PCE subyacente', 'inflacion', 'pct', '% interanual', 2.78, 2.81, '2026-07-01', 'vs mes anterior', 'baja', spark(3.0, 2.78, 13, 0.04), 'mensual', 'Mensual · hacia final del mes siguiente (BEA)', '2026-08-01', { source: 'BEA' }),
+    m('ppi', 'PPIFIS', 'Precios de producción (PPI)', 'inflacion', 'pct', '% interanual', 2.41, 2.62, '2026-07-01', 'vs mes anterior', 'baja', spark(3.1, 2.41, 13, 0.2), 'mensual', 'Mensual · hacia mediados del mes siguiente (BLS)', '2026-08-01', { source: 'BLS' }),
     m('tipo-real', 'DFII10', 'Tipo real 10 años', 'politica', 'pct', '%', 1.71, 1.92, '2026-09-01', 'vs hace 1 mes', 'baja', spark(2.05, 1.71, 30, 0.05), 'diaria', 'Diaria · días hábiles', '2026-10-01'),
     m('spread', 'T10Y2Y', 'Curva 10A – 2A', 'politica', 'pp', 'puntos', 0.58, 0.49, '2026-09-01', 'vs hace 1 mes', 'sube', spark(0.32, 0.58, 30, 0.03), 'diaria', 'Diaria · días hábiles', '2026-10-01'),
     m('actividad', 'CFNAIMA3', 'Actividad (CFNAI)', 'crecimiento', 'difusion', 'índice, media 3 meses', -0.12, -0.21, '2026-07-01', 'vs mes anterior', 'sube', spark(-0.35, -0.12, 13, 0.05), 'mensual', 'Mensual · hacia final del mes siguiente', '2026-08-01'),
     m('manufactura', 'GACDFSA066MSFRBPHI', 'Manufactura (Filadelfia)', 'crecimiento', 'difusion', 'índice de difusión', 8.4, -3.1, '2026-08-01', 'vs mes anterior', 'sube', spark(-9, 8.4, 13, 4), 'mensual', 'Mensual · 3.er jueves del mismo mes', '2026-09-01'),
-    m('desempleo', 'UNRATE', 'Desempleo', 'crecimiento', 'pct', '%', 4.4, 4.3, '2026-08-01', 'vs mes anterior', 'sube', spark(4.1, 4.4), 'mensual', 'Mensual · primer viernes del mes siguiente', '2026-09-01'),
+    m('nominas', 'PAYEMS', 'Nóminas no agrícolas', 'empleo', 'miles', 'miles de empleos en el mes', 142, 98, '2026-07-01', 'vs mes anterior', 'sube', spark(180, 142, 13, 35), 'mensual', 'Mensual · primer viernes del mes siguiente (BLS)', '2026-08-01', { source: 'BLS' }),
+    m('desempleo', 'UNRATE', 'Desempleo', 'empleo', 'pct', '%', 4.4, 4.3, '2026-08-01', 'vs mes anterior', 'sube', spark(4.1, 4.4), 'mensual', 'Mensual · primer viernes del mes siguiente', '2026-09-01'),
+    m('salarios', 'CES0500000003', 'Salarios por hora', 'empleo', 'pct', '% interanual', 3.71, 3.84, '2026-07-01', 'vs mes anterior', 'baja', spark(4.2, 3.71, 13, 0.05), 'mensual', 'Mensual · primer viernes del mes siguiente (BLS)', '2026-08-01', { source: 'BLS' }),
+    m('pib', 'A191RL1Q225SBEA', 'PIB real', 'crecimiento', 'pct', '% trimestral anualizado', 2.1, 1.4, '2026-04-01', 'vs trimestre anterior', 'sube', [2.8, 1.6, 3.1, 2.4, -0.5, 1.4, 2.1], 'trimestral', 'Trimestral · primer avance a final del mes siguiente al trimestre (BEA)', '2026-07-01', { source: 'BEA' }),
     m('condiciones', 'NFCI', 'Condiciones (NFCI)', 'condiciones', 'difusion', 'índice', -0.52, -0.5, '2026-09-19', 'vs semana anterior', 'estable', spark(-0.47, -0.52, 26, 0.01), 'semanal', 'Semanal · cada miércoles', '2026-09-26'),
     m('high-yield', 'BAMLH0A0HYM2', 'Spread high yield', 'condiciones', 'pct', '% sobre el Tesoro', 3.12, 3.05, '2026-09-01', 'vs hace 1 mes', 'estable', spark(3.3, 3.12, 30, 0.08), 'diaria', 'Diaria · días hábiles', '2026-10-01'),
     m('vix', 'VIXCLS', 'VIX', 'condiciones', 'indice', 'índice', 17.4, 15.2, '2026-09-01', 'vs hace 1 mes', 'sube', spark(14.8, 17.4, 30, 1.2), 'diaria', 'Diaria · días hábiles', '2026-10-01'),
@@ -237,6 +243,23 @@ export const categorias = env({
   observedAt: iso(now - 4 * 60_000),
 }, [src('coingecko:categorias')]);
 
+// Histórico de un indicador (ventana al tocar su tarjeta): 15 años sintéticos
+// que acaban en el dato de la tarjeta.
+export function macroHistorico(id) {
+  const s = macro.series.find((x) => x.id === id);
+  if (!s) return { ok: false, data: null, meta: { generatedAt: iso(now), sources: [] }, error: 'Indicador desconocido.' };
+  const paso = s.frequency === 'trimestral' ? 3 : 1;
+  const n = s.frequency === 'trimestral' ? 60 : 180;
+  const fin = new Date(`${s.observedAt}T00:00:00Z`);
+  const pts = Array.from({ length: n }, (_, i) => {
+    const d = new Date(Date.UTC(fin.getUTCFullYear(), fin.getUTCMonth() - (n - 1 - i) * paso, 1));
+    const k = (n - 1 - i) / n;
+    const value = i === n - 1 ? s.value : Number((s.value * (1 + 0.6 * k * Math.sin(i / 9)) + 0.3 * Math.sin(i / 2.3)).toFixed(2));
+    return { at: d.toISOString().slice(0, 10), value };
+  });
+  return env({ id: s.id, label: s.label, unit: s.unit, format: s.format, frequency: s.frequency, source: s.source ?? 'FRED', points: pts }, [src((s.source ?? 'FRED').toLowerCase())]);
+}
+
 export function route(page) {
   let tick = 0;
   const json = (r, b) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(b) });
@@ -260,6 +283,7 @@ export function route(page) {
     if (u.includes('/api/alertas')) return json(r, env({ configured: true, publicKey: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U' }));
     if (u.includes('/api/historial?serie=amplitud')) return json(r, amplitud);
     if (u.includes('/api/historial')) return json(r, historial);
+    if (u.includes('/api/macro?serie=')) return json(r, macroHistorico(new URL(u).searchParams.get('serie')));
     return json(r, { ok: true, data: null, meta: { generatedAt: iso(now), sources: [] } });
   });
 }

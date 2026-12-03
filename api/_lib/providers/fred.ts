@@ -3,6 +3,7 @@ import { fetchJson } from '../http.js';
 import { swr } from '../cache.js';
 import { metaFromCache, metaLocked, type ProviderResult } from '../respond.js';
 import { readEnv } from '../runtimeEnv.js';
+import { nombreFuente, oficialConfigurada, seriesOficial, type FuenteOficial } from './macroOficial.js';
 
 // =============================================================================
 // Proveedor: FRED (Federal Reserve Economic Data, Fed de San Luis). Requiere
@@ -42,10 +43,12 @@ interface Obs {
   value: number;
 }
 
-export type MacroFrequency = 'diaria' | 'semanal' | 'mensual';
-export type MacroGroup = 'liquidez' | 'politica' | 'crecimiento' | 'condiciones';
+export type MacroFrequency = 'diaria' | 'semanal' | 'mensual' | 'trimestral';
+export type MacroGroup = 'liquidez' | 'inflacion' | 'politica' | 'empleo' | 'crecimiento' | 'condiciones';
 /** Cómo se escribe el valor: lo decide la interfaz con este código. */
-export type MacroFormat = 'pct' | 'pp' | 'indice' | 'difusion' | 'usd-bn';
+export type MacroFormat = 'pct' | 'pp' | 'indice' | 'difusion' | 'usd-bn' | 'miles';
+/** De dónde ha salido el dato: la fuente oficial o FRED, que la republica. */
+export type MacroSource = 'FRED' | 'BLS' | 'BEA';
 export type MacroTrend = 'sube' | 'baja' | 'estable';
 
 /** Un punto de la serie para el gráfico, ya en la unidad que se muestra. */
@@ -93,6 +96,20 @@ export interface MacroSeries {
   definicion: string;
   /** Serie larga para el gráfico. Solo la traen las que se dibujan. */
   history?: MacroHistoryPoint[];
+  /** De dónde ha salido el dato. */
+  source: MacroSource;
+}
+
+/** El histórico largo de un indicador, para su ventana de detalle. */
+export interface MacroHistory {
+  id: string;
+  label: string;
+  unit: string;
+  format: MacroFormat;
+  frequency: MacroFrequency;
+  source: MacroSource;
+  /** Del más antiguo al más reciente; las series diarias, una vez por semana. */
+  points: { at: string; value: number }[];
 }
 
 export interface MacroMissing {
@@ -116,6 +133,7 @@ const TTL: Record<MacroFrequency, number> = {
   diaria: 60 * 60_000,
   semanal: 3 * 60 * 60_000,
   mensual: 6 * 60 * 60_000,
+  trimestral: 12 * 60 * 60_000,
 };
 /** Durante cuánto se sigue enseñando el último dato bueno si FRED cae. */
 const STALE_MS = 7 * DAY;
@@ -153,6 +171,21 @@ export function yoy(points: Obs[]): Obs[] {
     if (base && base.value !== 0) {
       out.push({ date: p.date, value: round(((p.value - base.value) / base.value) * 100) });
     }
+  }
+  return out;
+}
+
+/**
+ * Variación mes a mes (las nóminas: empleos creados en el mes). Solo entre
+ * meses consecutivos: si faltara uno, no se mezclarían dos meses en una cifra.
+ */
+export function monthlyChange(points: Obs[]): Obs[] {
+  const out: Obs[] = [];
+  for (let i = 1; i < points.length; i++) {
+    const [y, m] = points[i]!.date.split('-').map(Number);
+    const anterior = m === 1 ? `${y! - 1}-12` : `${y}-${String(m! - 1).padStart(2, '0')}`;
+    if (!points[i - 1]!.date.startsWith(anterior)) continue;
+    out.push({ date: points[i]!.date, value: round(points[i]!.value - points[i - 1]!.value, 1) });
   }
   return out;
 }
@@ -224,6 +257,17 @@ interface SeriesDef {
   sparkDays: number;
   /** Serie larga para el gráfico de liquidez. */
   history?: number;
+  /**
+   * Fuente oficial (BLS o BEA), que va primero si su clave está configurada;
+   * FRED, con `inputs`, queda de respaldo. Solo en series de una entrada.
+   */
+  oficial?: FuenteOficial;
+  /**
+   * Margen de cordura del último dato que llega de la fuente oficial: fuera de
+   * él se descarta y se usa FRED. Una fila mal leída daría una cifra con
+   * aspecto creíble y falsa; mejor el respaldo que eso.
+   */
+  rango?: [number, number];
 }
 
 const level = (inputs: Obs[][]) => inputs[0]!;
@@ -275,6 +319,82 @@ export const DEFS: SeriesDef[] = [
     sparkDays: 182,
   },
 
+  // --- Inflación -------------------------------------------------------------
+  {
+    id: 'inflacion',
+    label: 'Inflación (IPC)',
+    group: 'inflacion',
+    format: 'pct',
+    unit: '% interanual',
+    frequency: 'mensual',
+    cadence: 'Mensual · hacia mediados del mes siguiente',
+    definicion:
+      'Índice de precios al consumo de EE. UU., variación interanual. Marca cuánto margen tiene la Fed para bajar tipos.',
+    inputs: [{ fredId: 'CPIAUCSL', limit: 28, frequency: 'mensual' }],
+    build: (i) => yoy(level(i)),
+    compareLabel: 'vs mes anterior',
+    trendDays: 92,
+    trendEpsilon: 0.15,
+    sparkDays: 366,
+  },
+  {
+    id: 'ipc-subyacente',
+    label: 'IPC subyacente',
+    group: 'inflacion',
+    format: 'pct',
+    unit: '% interanual',
+    frequency: 'mensual',
+    cadence: 'Mensual · hacia mediados del mes siguiente (BLS)',
+    definicion:
+      'Precios al consumo sin energía ni alimentos, variación interanual. Quita lo más volátil y enseña la inflación de fondo: es la cifra que mira el mercado el día del IPC.',
+    inputs: [{ fredId: 'CPILFESL', limit: 28, frequency: 'mensual' }],
+    oficial: { tipo: 'bls', serie: 'CUSR0000SA0L1E' },
+    rango: [-3, 15],
+    build: (i) => yoy(level(i)),
+    compareLabel: 'vs mes anterior',
+    trendDays: 92,
+    trendEpsilon: 0.15,
+    sparkDays: 366,
+  },
+  {
+    id: 'pce-subyacente',
+    label: 'Inflación PCE subyacente',
+    group: 'inflacion',
+    format: 'pct',
+    unit: '% interanual',
+    frequency: 'mensual',
+    cadence: 'Mensual · hacia final del mes siguiente (BEA)',
+    definicion:
+      'Precios del gasto de los consumidores sin energía ni alimentos, variación interanual. Es la inflación que la Reserva Federal tiene como objetivo (2 %): cuanto más cerca está, más margen tiene para bajar tipos.',
+    inputs: [{ fredId: 'PCEPILFE', limit: 28, frequency: 'mensual' }],
+    oficial: { tipo: 'bea', tabla: 'T20804', frecuencia: 'M', linea: /^PCE excluding food and energy$/i },
+    rango: [-3, 15],
+    build: (i) => yoy(level(i)),
+    compareLabel: 'vs mes anterior',
+    trendDays: 92,
+    trendEpsilon: 0.15,
+    sparkDays: 366,
+  },
+  {
+    id: 'ppi',
+    label: 'Precios de producción (PPI)',
+    group: 'inflacion',
+    format: 'pct',
+    unit: '% interanual',
+    frequency: 'mensual',
+    cadence: 'Mensual · hacia mediados del mes siguiente (BLS)',
+    definicion:
+      'Precios que cobran las empresas por sus bienes y servicios (demanda final), variación interanual. Suele adelantarse al IPC: lo que encarece producir acaba llegando a los precios de consumo.',
+    inputs: [{ fredId: 'PPIFIS', limit: 28, frequency: 'mensual' }],
+    oficial: { tipo: 'bls', serie: 'WPSFD4' },
+    rango: [-15, 25],
+    build: (i) => yoy(level(i)),
+    compareLabel: 'vs mes anterior',
+    trendDays: 92,
+    trendEpsilon: 0.3,
+    sparkDays: 366,
+  },
+
   // --- Política monetaria y tipos --------------------------------------------
   {
     id: 'fedfunds',
@@ -293,23 +413,6 @@ export const DEFS: SeriesDef[] = [
     trendDays: 120,
     trendEpsilon: 0.1,
     sparkDays: 120,
-  },
-  {
-    id: 'inflacion',
-    label: 'Inflación (IPC)',
-    group: 'politica',
-    format: 'pct',
-    unit: '% interanual',
-    frequency: 'mensual',
-    cadence: 'Mensual · hacia mediados del mes siguiente',
-    definicion:
-      'Índice de precios al consumo de EE. UU., variación interanual. Marca cuánto margen tiene la Fed para bajar tipos.',
-    inputs: [{ fredId: 'CPIAUCSL', limit: 28, frequency: 'mensual' }],
-    build: (i) => yoy(level(i)),
-    compareLabel: 'vs mes anterior',
-    trendDays: 92,
-    trendEpsilon: 0.15,
-    sparkDays: 366,
   },
   {
     id: 'tipo-real',
@@ -348,7 +451,83 @@ export const DEFS: SeriesDef[] = [
     sparkDays: 90,
   },
 
+  // --- Empleo ----------------------------------------------------------------
+  {
+    id: 'nominas',
+    label: 'Nóminas no agrícolas',
+    group: 'empleo',
+    format: 'miles',
+    unit: 'miles de empleos en el mes',
+    frequency: 'mensual',
+    cadence: 'Mensual · primer viernes del mes siguiente (BLS)',
+    definicion:
+      'Empleos creados (o destruidos) en el mes fuera del campo. Es el dato macro que más mueve a los mercados cada mes: muy fuerte aleja las bajadas de tipos; negativo apunta a recesión.',
+    inputs: [{ fredId: 'PAYEMS', limit: 28, frequency: 'mensual' }],
+    oficial: { tipo: 'bls', serie: 'CES0000000001' },
+    rango: [-25_000, 10_000],
+    build: (i) => monthlyChange(level(i)),
+    compareLabel: 'vs mes anterior',
+    trendDays: 92,
+    trendEpsilon: 40,
+    sparkDays: 366,
+  },
+  {
+    id: 'desempleo',
+    label: 'Desempleo',
+    group: 'empleo',
+    format: 'pct',
+    unit: '%',
+    frequency: 'mensual',
+    cadence: 'Mensual · primer viernes del mes siguiente',
+    definicion:
+      'Tasa de paro de EE. UU. Una subida rápida desde mínimos ha marcado históricamente el inicio de las recesiones, y suele forzar a la Fed a bajar tipos.',
+    inputs: [{ fredId: 'UNRATE', limit: 16, frequency: 'mensual' }],
+    build: level,
+    compareLabel: 'vs mes anterior',
+    trendDays: 92,
+    trendEpsilon: 0.15,
+    sparkDays: 366,
+  },
+  {
+    id: 'salarios',
+    label: 'Salarios por hora',
+    group: 'empleo',
+    format: 'pct',
+    unit: '% interanual',
+    frequency: 'mensual',
+    cadence: 'Mensual · primer viernes del mes siguiente (BLS)',
+    definicion:
+      'Salario medio por hora en el sector privado, variación interanual. Si crece muy deprisa alimenta la inflación de servicios y frena las bajadas de tipos.',
+    inputs: [{ fredId: 'CES0500000003', limit: 28, frequency: 'mensual' }],
+    oficial: { tipo: 'bls', serie: 'CES0500000003' },
+    rango: [-5, 20],
+    build: (i) => yoy(level(i)),
+    compareLabel: 'vs mes anterior',
+    trendDays: 92,
+    trendEpsilon: 0.15,
+    sparkDays: 366,
+  },
+
   // --- Crecimiento y actividad -----------------------------------------------
+  {
+    id: 'pib',
+    label: 'PIB real',
+    group: 'crecimiento',
+    format: 'pct',
+    unit: '% trimestral anualizado',
+    frequency: 'trimestral',
+    cadence: 'Trimestral · primer avance a final del mes siguiente al trimestre (BEA)',
+    definicion:
+      'Crecimiento de la economía de EE. UU. en el trimestre, descontada la inflación y anualizado. Dos trimestres negativos seguidos se suelen llamar recesión técnica.',
+    inputs: [{ fredId: 'A191RL1Q225SBEA', limit: 12, frequency: 'trimestral' }],
+    oficial: { tipo: 'bea', tabla: 'T10101', frecuencia: 'Q', linea: /^Gross domestic product$/i },
+    rango: [-40, 40],
+    build: level,
+    compareLabel: 'vs trimestre anterior',
+    trendDays: 183,
+    trendEpsilon: 0.5,
+    sparkDays: 1100,
+  },
   {
     id: 'actividad',
     label: 'Actividad (CFNAI)',
@@ -381,23 +560,6 @@ export const DEFS: SeriesDef[] = [
     compareLabel: 'vs mes anterior',
     trendDays: 92,
     trendEpsilon: 3,
-    sparkDays: 366,
-  },
-  {
-    id: 'desempleo',
-    label: 'Desempleo',
-    group: 'crecimiento',
-    format: 'pct',
-    unit: '%',
-    frequency: 'mensual',
-    cadence: 'Mensual · primer viernes del mes siguiente',
-    definicion:
-      'Tasa de paro de EE. UU. Una subida rápida desde mínimos ha marcado históricamente el inicio de las recesiones, y suele forzar a la Fed a bajar tipos.',
-    inputs: [{ fredId: 'UNRATE', limit: 16, frequency: 'mensual' }],
-    build: level,
-    compareLabel: 'vs mes anterior',
-    trendDays: 92,
-    trendEpsilon: 0.15,
     sparkDays: 366,
   },
 
@@ -522,6 +684,7 @@ export function summarize(
   def: SeriesDef,
   points: Obs[],
   fetchedAt: string,
+  source: MacroSource = 'FRED',
 ): MacroSeries {
   const last = points[points.length - 1];
   if (!last || !Number.isFinite(last.value)) {
@@ -571,10 +734,54 @@ export function summarize(
     history: def.history
       ? points.slice(-def.history).map((p) => ({ period: periodLabel(p.date), value: p.value, at: p.date }))
       : undefined,
+    source,
   };
 }
 
+/** Años de datos que se piden a la fuente oficial para la ficha (la interanual necesita uno más). */
+const ANOS_FICHA = 3;
+
+/** Comprueba que el último dato construido está dentro del margen de cordura. */
+function cuerdo(def: SeriesDef, points: Obs[]): Obs[] {
+  const ultimo = points[points.length - 1];
+  if (!ultimo) throw new Error(`${def.id}: sin dato`);
+  if (def.rango && (ultimo.value < def.rango[0] || ultimo.value > def.rango[1])) {
+    throw new Error(`${def.id}: valor fuera de rango (${ultimo.value})`);
+  }
+  return points;
+}
+
+/**
+ * La serie desde su fuente oficial, ya construida y comprobada. `null` si no
+ * tiene fuente oficial o no está configurada; si falla, lanza y quien llama
+ * pasa a FRED.
+ */
+async function desdeOficial(
+  def: SeriesDef,
+  anos: number,
+): Promise<{ points: Obs[]; storedAt: number; status: string; source: MacroSource } | null> {
+  if (!def.oficial || !oficialConfigurada(def.oficial)) return null;
+  const fuente = def.oficial;
+  const r = await swr(`oficial:${def.id}:${anos}`, { ttlMs: TTL[def.frequency], staleMs: STALE_MS }, () =>
+    seriesOficial(fuente, anos),
+  );
+  return { points: cuerdo(def, def.build([r.value], [1])), storedAt: r.storedAt, status: r.status, source: nombreFuente(fuente) };
+}
+
 async function buildSeries(def: SeriesDef): Promise<{ series: MacroSeries; status: string }> {
+  // Primero la fuente oficial, si la hay; si falla, FRED (mismas cifras).
+  try {
+    const oficial = await desdeOficial(def, ANOS_FICHA);
+    if (oficial) {
+      return {
+        series: summarize(def, oficial.points, new Date(oficial.storedAt).toISOString(), oficial.source),
+        status: oficial.status,
+      };
+    }
+  } catch (err) {
+    console.warn(`[macro] ${def.id}: fuente oficial no disponible, se usa FRED (${err instanceof Error ? err.message : String(err)})`);
+  }
+
   const fetched = await Promise.all(
     def.inputs.map((input) => observations(input.fredId, input.limit, input.frequency)),
   );
@@ -598,6 +805,82 @@ async function buildSeries(def: SeriesDef): Promise<{ series: MacroSeries; statu
     new Date(storedAt).toISOString(),
   );
   return { series, status };
+}
+
+// --- Histórico de un indicador ------------------------------------------------
+
+/** Años de histórico según la frecuencia (las diarias pesan más: cinco). */
+const ANOS_HISTORICO: Record<MacroFrequency, number> = { diaria: 5, semanal: 10, mensual: 15, trimestral: 15 };
+/** Observaciones de FRED que caben en `anos` años de una serie de esa frecuencia. */
+const POR_ANO: Record<MacroFrequency, number> = { diaria: 262, semanal: 53, mensual: 12, trimestral: 4 };
+
+/** Una observación por semana (la última de cada una): un gráfico de cinco años no necesita 1.300 puntos. */
+export function semanal(points: Obs[]): Obs[] {
+  const out: Obs[] = [];
+  let semana = -1;
+  for (const p of points) {
+    const s = Math.floor((toMs(p.date) + 3 * DAY) / (7 * DAY));
+    if (s === semana) out[out.length - 1] = p;
+    else out.push(p);
+    semana = s;
+  }
+  return out;
+}
+
+export function macroIds(): string[] {
+  return DEFS.map((d) => d.id);
+}
+
+/** El histórico largo de un indicador, con la misma cadena de fuentes que su ficha. */
+export async function getMacroHistory(id: string): Promise<ProviderResult<MacroHistory>> {
+  const def = DEFS.find((d) => d.id === id);
+  if (!def) throw new Error(`indicador desconocido: ${id}`);
+  const anos = ANOS_HISTORICO[def.frequency];
+  // La interanual necesita un año más de datos de partida.
+  const extra = 1;
+
+  const r = await swr(`macro:historico:${id}`, { ttlMs: TTL[def.frequency], staleMs: STALE_MS }, async () => {
+    let points: Obs[] | null = null;
+    let source: MacroSource = 'FRED';
+    try {
+      const oficial = await desdeOficial(def, anos + extra);
+      if (oficial) {
+        points = oficial.points;
+        source = oficial.source;
+      }
+    } catch (err) {
+      console.warn(`[macro] histórico ${id}: fuente oficial no disponible, se usa FRED (${err instanceof Error ? err.message : String(err)})`);
+    }
+    if (!points) {
+      if (!readEnv('FRED_API_KEY')) throw new Error('Sin FRED_API_KEY en el servidor');
+      const fetched = await Promise.all(
+        def.inputs.map((input) =>
+          observations(input.fredId, Math.ceil((anos + extra) * POR_ANO[input.frequency]), input.frequency),
+        ),
+      );
+      const scales = await Promise.all(
+        def.inputs.map((input) => (input.units ? unitScale(input.fredId) : Promise.resolve(1))),
+      );
+      points = def.build(
+        fetched.map((f) => f.points),
+        scales,
+      );
+    }
+    const desde = Date.UTC(new Date().getUTCFullYear() - anos, new Date().getUTCMonth(), 1);
+    const enVentana = points.filter((p) => toMs(p.date) >= desde);
+    const puntos = def.frequency === 'diaria' ? semanal(enVentana) : enVentana;
+    if (puntos.length < 2) throw new Error(`${id}: histórico vacío`);
+    return {
+      id: def.id,
+      label: def.label,
+      unit: def.unit,
+      format: def.format,
+      frequency: def.frequency,
+      source,
+      points: puntos.map((p) => ({ at: p.date, value: round(p.value) })),
+    } satisfies MacroHistory;
+  });
+  return { data: r.value, meta: metaFromCache(r.value.source.toLowerCase(), r.status, r.storedAt) };
 }
 
 export function macroConfigured(): boolean {

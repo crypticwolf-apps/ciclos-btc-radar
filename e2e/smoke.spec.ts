@@ -217,6 +217,40 @@ test('el gráfico de fases no repite años ni meses en el eje', async ({ page })
   }
 });
 
+test('al tocar una tarjeta del entorno macro se abre su histórico', async ({ page }) => {
+  const errores = await abrir(page, '/?vista=analisis', 'light');
+  const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const ficha = page.getByRole('button', { name: /^PIB real:/ });
+  // El tablero se monta al acercarse: se baja hasta que aparece.
+  await expect(async () => {
+    await page.mouse.wheel(0, 900);
+    await expect(ficha).toBeAttached({ timeout: 500 });
+  }).toPass({ timeout: 20_000 });
+  // Los indicadores nuevos, cada uno en su tarjeta.
+  for (const n of ['IPC subyacente', 'Inflación PCE subyacente', 'Precios de producción (PPI)', 'Nóminas no agrícolas', 'Salarios por hora']) {
+    await expect(page.getByRole('button', { name: new RegExp(`^${esc(n)}:`) })).toBeAttached();
+  }
+  await sinDesbordar(page);
+
+  await ficha.click();
+  const ventana = page.getByRole('dialog', { name: 'PIB real' });
+  await expect(ventana).toBeVisible();
+  await expect(ventana.locator('.recharts-area-curve')).toBeVisible();
+  await expect(ventana.getByText('Máximo')).toBeVisible();
+  for (const rango of ['1 año', '5 años', '15 años']) {
+    await ventana.getByRole('button', { name: rango, exact: true }).click();
+    const marcas = await ventana.locator('.recharts-xAxis .recharts-cartesian-axis-tick-value').allTextContents();
+    expect(marcas.length).toBeGreaterThan(1);
+    expect(new Set(marcas).size).toBe(marcas.length);
+  }
+  await sinDesbordar(page);
+
+  await page.keyboard.press('Escape');
+  await expect(ventana).toBeHidden();
+  await expect(ficha).toBeFocused();
+  expect(errores).toEqual([]);
+});
+
 test('el desglose del score va de más a menos peso nominal', async ({ page }) => {
   await abrir(page, '/?vista=temperatura');
   const filas = page.locator('details').filter({ hasText: 'Desglose por bloques' }).first().locator('details summary');

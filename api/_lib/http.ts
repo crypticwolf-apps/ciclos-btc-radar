@@ -20,6 +20,9 @@ export interface FetchOptions {
   retries?: number;
   baseDelayMs?: number;
   headers?: Record<string, string>;
+  /** Para un POST (la API del BLS pide las series en el cuerpo). Sin él, GET. */
+  method?: 'GET' | 'POST';
+  body?: string;
   /** Nombre del proveedor para mensajes de error. */
   provider?: string;
 }
@@ -31,14 +34,14 @@ function isRetryable(status: number): boolean {
 }
 
 export async function fetchText(url: string, opts: FetchOptions = {}): Promise<string> {
-  const { timeoutMs = 8000, retries = 2, baseDelayMs = 400, headers, provider } = opts;
+  const { timeoutMs = 8000, retries = 2, baseDelayMs = 400, headers, provider, method, body } = opts;
 
   let lastErr: unknown;
   for (let attempt = 0; attempt <= retries; attempt++) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const res = await fetch(url, { headers, signal: controller.signal });
+      const res = await fetch(url, { method, body, headers, signal: controller.signal });
       if (!res.ok) {
         if (isRetryable(res.status) && attempt < retries) {
           throw new UpstreamError(`HTTP ${res.status}`, res.status, provider);

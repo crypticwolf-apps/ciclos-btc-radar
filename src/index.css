@@ -200,6 +200,146 @@ a:focus-visible {
     animation: panel-fondo 220ms ease-out;
   }
 
+  /* Entorno macro: cada grupo reparte sus fichas sin dejar huecos. Las columnas
+     las decide el ancho del grupo, no el de la pantalla: en el móvil, dos (y si
+     sobra una, ocupa la fila entera); con sitio, todo el grupo en una fila. En
+     un monitor muy ancho, dos grupos por fila. */
+  .macro-grupos {
+    display: flex;
+    flex-direction: column;
+    container: macro / inline-size;
+  }
+
+  .macro-grupos-in {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  @container macro (min-width: 110rem) {
+    .macro-grupos-in {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem 2rem;
+    }
+  }
+
+  .macro-grupo {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    container: grupo / inline-size;
+  }
+
+  .macro-fichas {
+    display: grid;
+    flex: 1 1 auto;
+    gap: 0.625rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .macro-fichas > :last-child:nth-child(odd) {
+    grid-column: span 2;
+  }
+
+  @container grupo (min-width: 33rem) {
+    .macro-fichas {
+      gap: 0.75rem;
+    }
+
+    .macro-fichas:is([data-n='3'], [data-n='5'], [data-n='6']) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .macro-fichas:is([data-n='3'], [data-n='6']) > :last-child:nth-child(odd) {
+      grid-column: auto;
+    }
+  }
+
+  @container grupo (min-width: 46rem) {
+    .macro-fichas[data-n='4'] {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  /* Cada ficha del entorno macro: en vertical si es estrecha; ancha, en
+     horizontal con la gráfica a la derecha (más baja y sin huecos). La gráfica
+     se queda con lo que sobre de alto, también cuando la columna la alarga. */
+  .macro-ficha {
+    container-type: inline-size;
+  }
+
+  .macro-ficha-in {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    width: 100%;
+    min-height: 8.5rem;
+  }
+
+  .mf-valor {
+    margin-top: auto;
+    padding-top: 0.75rem;
+  }
+
+  .mf-grafica {
+    position: relative;
+    display: block;
+    flex: 1 1 auto;
+    min-height: 2.5rem;
+    margin-top: 0.5rem;
+  }
+
+  @container (min-width: 17rem) {
+    .macro-ficha-in {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr);
+      grid-template-rows: auto 1fr auto auto;
+      grid-template-areas:
+        'cab cab'
+        'valor grafica'
+        'cambio grafica'
+        'pie pie';
+      column-gap: 1.25rem;
+      min-height: 0;
+    }
+
+    .mf-cab {
+      grid-area: cab;
+    }
+
+    .mf-valor {
+      grid-area: valor;
+      align-self: end;
+      margin-top: 0;
+    }
+
+    .mf-grafica {
+      grid-area: grafica;
+      min-height: 3.25rem;
+      margin-top: 0.75rem;
+    }
+
+    .mf-cambio {
+      grid-area: cambio;
+    }
+
+    .mf-pie {
+      grid-area: pie;
+    }
+  }
+
+  /* La ventana de detalle (ui/Ventana): desde abajo en el móvil, centrada en escritorio. */
+  .ventana-panel {
+    border: 1px solid var(--surface-border);
+    background:
+      radial-gradient(circle at 100% 0%, rgba(245, 158, 11, 0.1), transparent 42%),
+      var(--bg-base);
+    box-shadow: 0 -24px 60px -30px rgba(0, 0, 0, 0.6);
+    animation: ventana-entra 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
   .liquid-nav {
     bottom: max(0.5rem, env(safe-area-inset-bottom));
     box-shadow: 0 16px 36px -25px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.06);
@@ -323,6 +463,13 @@ a:focus-visible {
 @keyframes panel-fondo {
   from {
     opacity: 0;
+  }
+}
+
+@keyframes ventana-entra {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
   }
 }
 

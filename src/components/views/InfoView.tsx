@@ -179,7 +179,7 @@ const SOURCES: { block: string; detail: string }[] = [
   {
     block: 'Macroeconomía',
     detail:
-      'Reserva Federal de San Luis (FRED), trece series diarias, semanales y mensuales. Cada una se revisa según su frecuencia de publicación y lleva su fecha de observación real.',
+      'Diecinueve series de EE. UU., diarias, semanales, mensuales y trimestrales. Inflación subyacente, precios de producción, nóminas y salarios salen de la Oficina de Estadísticas Laborales (BLS); el PIB y la inflación PCE, de la Oficina de Análisis Económico (BEA); el resto, y el respaldo de todas cuando la fuente oficial no responde, de la Reserva Federal de San Luis (FRED). Cada tarjeta dice de cuál sale su dato, se revisa según su frecuencia de publicación y lleva su fecha de observación real. Al tocarla se abre su histórico: hasta 15 años en las mensuales y trimestrales.',
   },
   {
     block: 'Altseason',
@@ -222,6 +222,35 @@ const MACRO_GUIDE: { grupo: string; items: { nombre: string; porQue: string; lec
     ],
   },
   {
+    grupo: 'Inflación',
+    items: [
+      {
+        nombre: 'Inflación (IPC interanual)',
+        porQue: 'Decide cuánto margen tiene la Fed para bajar tipos.',
+        lectura: 'Favorable por debajo del 3%; desfavorable por encima del 4%.',
+        frecuencia: 'Mensual (FRED: CPIAUCSL).',
+      },
+      {
+        nombre: 'IPC subyacente',
+        porQue: 'El IPC sin energía ni alimentos: la inflación de fondo, la que no depende del petróleo ni de una mala cosecha. Es la que mira el mercado el día del dato.',
+        lectura: 'Favorable en el 3% o menos, o por debajo del 3,8% y bajando; desfavorable desde el 3,8%.',
+        frecuencia: 'Mensual, a mediados del mes siguiente (BLS: CUSR0000SA0L1E; respaldo FRED: CPILFESL).',
+      },
+      {
+        nombre: 'Inflación PCE subyacente',
+        porQue: 'La medida de inflación que la Fed usa para su objetivo del 2%. Si se acerca al objetivo, la Fed tiene vía libre para bajar tipos.',
+        lectura: 'Favorable en el 2,6% o menos, o por debajo del 3,2% y bajando; desfavorable desde el 3,2%.',
+        frecuencia: 'Mensual, a final del mes siguiente (BEA: tabla 2.8.4, «PCE excluding food and energy»; respaldo FRED: PCEPILFE).',
+      },
+      {
+        nombre: 'Precios de producción (PPI)',
+        porQue: 'Lo que cobran las empresas por lo que producen: adelanta por dónde irán los precios al consumo.',
+        lectura: 'Favorable si baja o está por debajo del 2%; desfavorable si sube por encima del 3% o pasa del 5%.',
+        frecuencia: 'Mensual, a mediados del mes siguiente (BLS: WPSFD4; respaldo FRED: PPIFIS).',
+      },
+    ],
+  },
+  {
     grupo: 'Política monetaria y tipos',
     items: [
       {
@@ -229,12 +258,6 @@ const MACRO_GUIDE: { grupo: string; items: { nombre: string; porQue: string; lec
         porQue: 'El precio del dinero. Las bajadas de tipos abaratan el riesgo.',
         lectura: 'Favorable si ha bajado en el último mes o va a la baja.',
         frecuencia: 'Diaria (FRED: DFF). Antes se usaba la media mensual, que llegaba con semanas de retraso.',
-      },
-      {
-        nombre: 'Inflación (IPC interanual)',
-        porQue: 'Decide cuánto margen tiene la Fed para bajar tipos.',
-        lectura: 'Favorable por debajo del 3%; desfavorable por encima del 4%.',
-        frecuencia: 'Mensual (FRED: CPIAUCSL).',
       },
       {
         nombre: 'Tipo real a 10 años',
@@ -251,8 +274,37 @@ const MACRO_GUIDE: { grupo: string; items: { nombre: string; porQue: string; lec
     ],
   },
   {
+    grupo: 'Empleo',
+    items: [
+      {
+        nombre: 'Nóminas no agrícolas',
+        porQue: 'Los empleos que se crean (o se destruyen) cada mes: el dato que más mueve los mercados el primer viernes de mes.',
+        lectura: 'Favorable entre 50.000 y 250.000 empleos; neutral fuera de ahí (demasiado poco enfría la economía, demasiado aleja las bajadas de tipos); desfavorable si se destruye empleo.',
+        frecuencia: 'Mensual, el primer viernes del mes siguiente (BLS: CES0000000001; respaldo FRED: PAYEMS). Es la variación mensual del total de empleos.',
+      },
+      {
+        nombre: 'Desempleo',
+        porQue: 'Una subida rápida del paro ha marcado el inicio de las recesiones y fuerza a la Fed a bajar tipos.',
+        lectura: 'Desfavorable si sube en los últimos tres meses.',
+        frecuencia: 'Mensual (FRED: UNRATE).',
+      },
+      {
+        nombre: 'Salarios por hora',
+        porQue: 'Si los sueldos suben deprisa, la inflación de servicios tarda más en bajar y la Fed se resiste a recortar.',
+        lectura: 'Favorable por debajo del 3,5% interanual; desfavorable desde el 4,5%.',
+        frecuencia: 'Mensual, con las nóminas (BLS: CES0500000003; respaldo FRED: la misma serie).',
+      },
+    ],
+  },
+  {
     grupo: 'Crecimiento y actividad',
     items: [
+      {
+        nombre: 'PIB real',
+        porQue: 'El crecimiento de toda la economía. Dos trimestres seguidos en negativo es la definición popular de recesión.',
+        lectura: 'Favorable desde el 1% (trimestral anualizado); desfavorable si es negativo.',
+        frecuencia: 'Trimestral; primer avance a final del mes siguiente al trimestre y dos revisiones después (BEA: tabla 1.1.1; respaldo FRED: A191RL1Q225SBEA).',
+      },
       {
         nombre: 'Actividad (CFNAI, media 3 meses)',
         porQue: 'Resume 85 indicadores de producción, empleo, consumo y ventas en una cifra. Es la alternativa oficial y gratuita a los PMI compuestos.',
@@ -264,12 +316,6 @@ const MACRO_GUIDE: { grupo: string; items: { nombre: string; porQue: string; lec
         porQue: 'Encuesta a empresas con la misma lógica que un PMI manufacturero, publicada antes que el ISM y muy correlacionada con él.',
         lectura: 'Favorable por encima de +5; desfavorable por debajo de −5.',
         frecuencia: 'Mensual (FRED: GACDFSA066MSFRBPHI).',
-      },
-      {
-        nombre: 'Desempleo',
-        porQue: 'Una subida rápida del paro ha marcado el inicio de las recesiones y fuerza a la Fed a bajar tipos.',
-        lectura: 'Desfavorable si sube en los últimos tres meses.',
-        frecuencia: 'Mensual (FRED: UNRATE).',
       },
     ],
   },

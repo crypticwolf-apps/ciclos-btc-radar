@@ -105,7 +105,9 @@ export function ZonasDetalle({ data }: { data: MarketData }) {
     { clave: 'rsi', alto: 483, grafico: 256, nodo: <RsiFearSection data={data} parte="rsi" /> },
     { clave: 'miedo', alto: 483, nodo: <MiedoCodiciaCard data={data} /> },
     { clave: 'onchain', alto: 860, nodo: <OnchainSection /> },
-    { clave: 'macro', alto: 805, nodo: <MacroSection data={data} parte="tablero" /> },
+    // Diecinueve fichas: a todo el ancho y al final, cada grupo en su fila. En
+    // una columna sería tan alto que descuadraría la zona.
+    { clave: 'macro', alto: 1410, ancho: true, alFinal: true, nodo: <MacroSection data={data} parte="tablero" /> },
     { clave: 'liquidez', alto: 539, grafico: 320, nodo: <MacroSection data={data} parte="liquidez" /> },
   ];
 

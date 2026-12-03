@@ -2,7 +2,7 @@ import type { OpportunityScore } from '@/lib/score/opportunityScore';
 import type { BtcIndicators } from './market';
 import type { StablecoinLiquidity } from './onchain';
 import type { DerivativesData } from './dashboard';
-import type { MacroFrequency, MacroGroup, MacroTrend } from './macro';
+import type { MacroFormat, MacroFrequency, MacroGroup, MacroSource, MacroTrend } from './macro';
 
 // =============================================================================
 // Tipos centrales del dashboard. Toda la capa de servicios y los componentes
@@ -204,6 +204,10 @@ export interface MacroIndicator {
   /** Cuándo lo obtuvo el servidor (ISO). */
   consultado: string;
   descripcion: string;
+  /** Cómo se escribe la cifra: lo usa también su histórico. */
+  formato: MacroFormat;
+  /** De dónde ha salido el dato. */
+  fuente: MacroSource;
 }
 
 /** Punto del gráfico macro, en la unidad que declara la serie. */

@@ -36,7 +36,7 @@ export function AnalysisView({ data }: { data: MarketData }) {
     { clave: 'rsi', alto: 543, nodo: <RsiFearSection data={data} parte="rsi" /> },
     { clave: 'miedo', alto: 456, nodo: <RsiFearSection data={data} parte="miedo" /> },
     { clave: 'onchain', alto: 979, nodo: <OnchainSection /> },
-    { clave: 'macro', alto: 1103, nodo: <MacroSection data={data} parte="tablero" /> },
+    { clave: 'macro', alto: 2696, nodo: <MacroSection data={data} parte="tablero" /> },
     { clave: 'liquidez', alto: 470, nodo: <MacroSection data={data} parte="liquidez" /> },
   ].map((it) => ({ ...it, nodo: <Lazy alto={it.alto}>{it.nodo}</Lazy> }));
 

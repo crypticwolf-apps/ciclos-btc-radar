@@ -61,6 +61,22 @@ export function macroEstado(s: MacroSeries): MacroIndicator['estado'] {
           : 'neutral';
     case 'inflacion':
       return s.value < 3 ? 'positivo' : s.value < 4 ? 'neutral' : 'negativo';
+    case 'ipc-subyacente':
+      // Bajando y ya cerca del 3 %, deja hacer a la Fed; muy por encima, no.
+      return s.value <= 3 || (s.value < 3.8 && t === 'baja') ? 'positivo' : s.value < 3.8 ? 'neutral' : 'negativo';
+    case 'pce-subyacente':
+      // El objetivo de la Fed es el 2 %.
+      return s.value <= 2.6 || (s.value < 3.2 && t === 'baja') ? 'positivo' : s.value < 3.2 ? 'neutral' : 'negativo';
+    case 'ppi':
+      return t === 'baja' || s.value < 2 ? 'positivo' : (t === 'sube' && s.value > 3) || s.value > 5 ? 'negativo' : 'neutral';
+    case 'nominas':
+      // Ni destrucción de empleo (recesión) ni un mercado laboral tan caliente
+      // que aleje las bajadas de tipos.
+      return s.value < 0 ? 'negativo' : s.value < 50 || s.value > 250 ? 'neutral' : 'positivo';
+    case 'salarios':
+      return s.value < 3.5 ? 'positivo' : s.value < 4.5 ? 'neutral' : 'negativo';
+    case 'pib':
+      return s.value < 0 ? 'negativo' : s.value < 1 ? 'neutral' : 'positivo';
     case 'tipo-real':
     case 'dolar':
     case 'desempleo':
@@ -98,6 +114,9 @@ export function macroValor(format: MacroSeries['format'], v: number): string {
       // En miles de millones, la escala del resto de la app («mil M»); la
       // unidad viaja aparte para que la cifra quepa en una línea.
       return formatNumberEs(v, 0);
+    case 'miles':
+      // Miles de empleos: «+143 mil».
+      return `${sign(v)}${formatNumberEs(Math.abs(v), 0)} mil`;
     default:
       return formatNumberEs(v, v >= 100 ? 1 : 2);
   }
@@ -112,6 +131,8 @@ function macroCambio(format: MacroSeries['format'], v: number): string {
       return `${sign(v)}${formatNumberEs(abs, 2)} pp`;
     case 'usd-bn':
       return `${sign(v)}${formatNumberEs(abs, 0)} mil M$`;
+    case 'miles':
+      return `${sign(v)}${formatNumberEs(abs, 0)} mil`;
     default:
       return `${sign(v)}${formatNumberEs(abs, 2)}`;
   }
@@ -152,6 +173,8 @@ function buildMacro(macro: DashboardResponse['macro']): MacroSnapshot {
     cadencia: s.cadence ?? '',
     consultado: s.fetchedAt ?? new Date().toISOString(),
     descripcion: s.definicion,
+    formato: s.format,
+    fuente: s.source ?? 'FRED',
   }));
 
   // El gráfico usa la serie que trae histórico (liquidez M2 interanual): es la

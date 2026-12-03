@@ -20,6 +20,7 @@ import { getHalvingHistory } from './_lib/providers/halvings.js';
 import { getDerivatives } from './_lib/providers/derivatives.js';
 import { getOrderBookPressure } from './_lib/providers/orderbook.js';
 import { getMacro, macroConfigured } from './_lib/providers/fred.js';
+import { probarOficial } from './_lib/providers/macroOficial.js';
 import { getSpotPrices } from './_lib/providers/spotPrices.js';
 import { getPhaseHistory } from './_lib/providers/phaseHistory.js';
 import { getBreadthHistory } from './_lib/providers/altseasonHistory.js';
@@ -85,6 +86,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       probe('Derivados (perpetuos)', 'derivados', getDerivatives),
       probe('Libro de órdenes', 'libro-de-ordenes', getOrderBookPressure),
       probe('Macro (FRED)', 'fred', getMacro),
+      probe('Macro oficial: IPC, empleo, PPI (BLS)', 'bls', () => probarOficial('bls')),
+      probe('Macro oficial: PIB, inflación PCE (BEA)', 'bea', () => probarOficial('bea')),
       probe('Precios al contado (ranking en vivo)', 'precios', () => getSpotPrices()),
       probe('Fase del ciclo desde 2018', 'fase:historico', getPhaseHistory),
       probe('Amplitud de altcoins desde 2017 (Coin Metrics)', 'coinmetrics:altcoins', getBreadthHistory),
