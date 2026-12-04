@@ -3,7 +3,7 @@ import type { OpportunityScore } from '@/types';
 import { Card } from '@/components/ui/Card';
 import { TermometroCristal } from '@/components/ui/TermometroCristal';
 import { useScoreHistory } from '@/hooks/useScoreHistory';
-import { snapshotHace } from '@/lib/score/snapshot';
+import { conHoy, snapshotHace } from '@/lib/score/snapshot';
 
 // =============================================================================
 // Inicio → Temperatura del mercado: el mismo termómetro de su pestaña, con el
@@ -17,7 +17,9 @@ import { snapshotHace } from '@/lib/score/snapshot';
 export function OportunidadHomeCard({ opportunity, onOpen }: { opportunity: OpportunityScore; onOpen: () => void }) {
   // La misma consulta que la pestaña Temperatura: si ya está, no se repite.
   const historial = useScoreHistory().data?.data;
-  const hace7 = historial?.configured ? (snapshotHace(historial.days, 7)?.score ?? null) : null;
+  // Contado desde hoy, con el dato de ahora: el mismo cambio que enseña la
+  // evolución de la temperatura.
+  const hace7 = historial?.configured ? (snapshotHace(conHoy(historial.days, opportunity), 7)?.score ?? null) : null;
 
   return (
     <Card className="!p-4 sm:!p-5">

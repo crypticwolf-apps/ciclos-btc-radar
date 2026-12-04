@@ -99,6 +99,20 @@ describe('buildMarketData', () => {
     expect(data.whaleTimeline).toEqual([]);
     expect(data.fearGreedHistory).toEqual([]);
   });
+
+  it('un año con pico y suelo lleva el mes en el eje, para no repetirlo', () => {
+    const r = respuesta(RESUMEN);
+    (r as unknown as { history: unknown }).history = {
+      cyclePoints: [
+        { label: '2011', price: 31, at: '2011-06-08', kind: 'pico' },
+        { label: '2011', price: 2.1, at: '2011-11-18', kind: 'suelo' },
+        { label: '2013', price: 1151, at: '2013-12-04', kind: 'pico' },
+        { label: 'Actual', price: 78_400, at: '2026-10-02', kind: 'actual' },
+      ],
+    };
+    const data = buildMarketData(r)!;
+    expect(data.cyclePrices.map((p) => p.year)).toEqual(['jun 2011', 'nov 2011', '2013', 'Actual']);
+  });
 });
 
 describe('bloque macro', () => {

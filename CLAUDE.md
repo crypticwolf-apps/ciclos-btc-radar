@@ -26,18 +26,21 @@ Vercel en `api/`). Se publica en https://ciclos.cryptoatalaya.com.
   `views/ZonasDetalle`). Cada cuadro en su zona, la misma que en las pestañas
   del móvil: Ciclos (precio, ciclos, halvings, fase, Altseason, comparativa),
   Temperatura (termómetro y su detalle) y Análisis (indicadores, con el miedo y
-  codicia), cada una con un título fino. El menú de la barra superior (fija al
+  codicia), cada una con un título fino. Análisis va en tres bloques, los mismos
+  que sus subpestañas del móvil: Mercado, On-chain y Macro. El menú de la barra superior (fija al
   bajar) desliza a cada zona y se marca solo al bajar; «Inicio» solo sube arriba
   del todo. Ajustes no está en la hoja: se abre en un panel por la derecha
   (`layout/PanelAjustes`). Cada zona reparte sus cuadros con `layout/Columnas`
   (2 columnas desde 1024 px, 3 desde 1536 px, 4 desde 2400 px) según su altura
-  real, y los de las columnas más cortas se alargan para que la zona quede
-  cuadrada, sin huecos y sin que nada se pise. Lo alargado va a los gráficos
+  real (un bloque de pocos cuadros puede limitarse con `maxColumnas`), y los de
+  las columnas más cortas se alargan para que la zona quede cuadrada, sin huecos
+  y sin que nada se pise. Lo alargado va a los gráficos
   (`data-crece`), no a huecos vacíos al pie. Ciclos va en dos bloques seguidos,
   cada uno cuadrado por su cuenta: el ciclo de Bitcoin (con la comparativa) y el
   Altseason, con su título fino y su ranking al final. Un cuadro nuevo va en su
-  zona, una sola vez. El móvil sigue con sus pestañas, igual que siempre: los cambios de
-  escritorio van con `lg:`, por `Columnas` o en la hoja, nunca tocan el móvil.
+  zona, una sola vez. El móvil sigue con sus pestañas: Ciclos y Análisis con sus
+  subpestañas (`?sub=`); los cambios de escritorio van con `lg:`, por `Columnas`
+  o en la hoja, nunca tocan el móvil.
   La prueba `e2e/escritorio.spec.ts` lo vigila.
 - Las barras y termómetros líquidos comparten estilos `termo-*` de `index.css`;
   las animaciones se apagan con «reducir movimiento».

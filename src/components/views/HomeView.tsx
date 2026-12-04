@@ -21,6 +21,7 @@ const OportunidadHomeCard = lazy(() =>
 const MiedoCodiciaHomeCard = lazy(() =>
   import('@/components/views/MiedoCodiciaHomeCard').then((m) => ({ default: m.MiedoCodiciaHomeCard })),
 );
+const MacroHomeCard = lazy(() => import('@/components/views/MacroHomeCard').then((m) => ({ default: m.MacroHomeCard })));
 
 export function HomeView({
   data,
@@ -29,6 +30,7 @@ export function HomeView({
   onGoToPrice,
   onGoToPhase,
   onGoToFearGreed,
+  onGoToMacro,
 }: {
   data: MarketData;
   onGoToScore?: () => void;
@@ -39,6 +41,8 @@ export function HomeView({
   onGoToPhase?: () => void;
   /** A la tarjeta del índice de miedo y codicia, en Análisis. */
   onGoToFearGreed?: () => void;
+  /** Al tablero del entorno macro, en Análisis → Macro. */
+  onGoToMacro?: () => void;
 }) {
   const heroe = (
     <Card className="liquid-hero !p-4 sm:!p-6" accent={data.fase.color}>
@@ -133,6 +137,21 @@ export function HomeView({
         <DeferUntilVisible minHeight={370} placeholder={<Skeleton className="h-[370px]" />}>
           <Suspense fallback={<Skeleton className="h-[370px]" />}>
             <MiedoCodiciaHomeCard valor={valor} etiqueta={data.indicators.fearGreedLabel} onOpen={onGoToFearGreed} />
+          </Suspense>
+        </DeferUntilVisible>
+      ),
+    });
+  }
+
+  // Entorno macro, al final: cuántos indicadores acompañan y tres datos clave;
+  // el tablero completo está en Análisis → Macro.
+  if (data.macro.indicadores.length > 0) {
+    items.push({
+      clave: 'macro',
+      nodo: (
+        <DeferUntilVisible minHeight={330} placeholder={<Skeleton className="h-[330px]" />}>
+          <Suspense fallback={<Skeleton className="h-[330px]" />}>
+            <MacroHomeCard macro={data.macro} onOpen={onGoToMacro} />
           </Suspense>
         </DeferUntilVisible>
       ),

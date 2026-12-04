@@ -246,7 +246,11 @@ function Delta({ label, value }: { label: string; value: number | null }) {
   );
 }
 
-export function OnchainSection() {
+/**
+ * `parte`: solo uno de sus tres cuadros, para repartirlos en columnas en
+ * escritorio (la misma consulta: no se repite la petición). Sin ella, los tres.
+ */
+export function OnchainSection({ parte }: { parte?: 'valoracion' | 'actividad' | 'liquidez' } = {}) {
   const query = useOnchainMetrics();
   const data = query.data?.data;
   const sources = query.data?.meta.sources ?? [];
@@ -254,7 +258,20 @@ export function OnchainSection() {
   const cycleMeta = sources.find((s) => s.provider === 'coinmetrics');
   const liquidityMeta = sources.find((s) => s.provider === 'defillama');
 
-  if (query.isLoading) return <Skeleton className="h-[480px]" />;
+  if (query.isLoading) return <Skeleton className={parte ? 'h-[260px]' : 'h-[480px]'} />;
+  if ((query.isError || !data) && parte) {
+    const [titulo, icono, fuente] =
+      parte === 'liquidez'
+        ? ['Liquidez en stablecoins', <Layers key="i" size={20} aria-hidden="true" />, 'DefiLlama']
+        : parte === 'valoracion'
+          ? ['Valoración del ciclo', <Gauge key="i" size={20} aria-hidden="true" />, 'Coin Metrics']
+          : ['Actividad de la red', <Activity key="i" size={20} aria-hidden="true" />, 'Coin Metrics'];
+    return (
+      <CuadroNoDisponible title={titulo} icon={icono} fuente={fuente} nota={query.error?.message} onRetry={() => void query.refetch()}>
+        {titulo} no está disponible ahora mismo. Vuelve sola en cuanto responda la fuente.
+      </CuadroNoDisponible>
+    );
+  }
   if (query.isError || !data) {
     // Antes, un aviso genérico sin título; y en escritorio, nada.
     return (
@@ -276,46 +293,55 @@ export function OnchainSection() {
   // aquí sobraba. Quedan las tres métricas de USO de la red.
   const metrics = (data.activity?.metrics ?? []).filter((m) => m.id !== 'hashrate');
 
+  // Si una de sus fuentes falla, su cuadro sigue ahí con el aviso: antes desaparecía.
+  const valoracion = data.cycle ? (
+    <CycleValuation cycle={data.cycle} meta={cycleMeta} />
+  ) : (
+    <CuadroNoDisponible title="Valoración del ciclo" icon={<Gauge size={20} aria-hidden="true" />} fuente="Coin Metrics" nota={cycleMeta?.note}>
+      La valoración del ciclo (MVRV, beneficio latente, precio realizado) no está disponible ahora
+      mismo. Vuelve sola en cuanto responda la fuente.
+    </CuadroNoDisponible>
+  );
+
+  const actividad =
+    metrics.length === 0 ? (
+      <CuadroNoDisponible title="Actividad de la red" icon={<Activity size={20} aria-hidden="true" />} fuente="Coin Metrics" nota={activityMeta?.note}>
+        La actividad de la red (transacciones, direcciones activas, comisiones) no está disponible
+        ahora mismo. Vuelve sola en cuanto responda la fuente.
+      </CuadroNoDisponible>
+    ) : (
+      <CollapsibleCard
+        title="Actividad de la red"
+        icon={<Activity size={20} aria-hidden="true" />}
+        info="Métricas reales de la cadena de Bitcoin (Coin Metrics Community). Reflejan seguridad, uso y actividad. Se publican una vez al día."
+        badge={<FreshnessBadge meta={activityMeta} daily />}
+      >
+        <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
+          {metrics.map((m) => (
+            <MetricTile key={m.id} m={m} />
+          ))}
+        </div>
+      </CollapsibleCard>
+    );
+
+  const liquidez = data.liquidity ? (
+    <LiquidityCard liquidity={data.liquidity} meta={liquidityMeta} />
+  ) : (
+    <CuadroNoDisponible title="Liquidez en stablecoins" icon={<Layers size={20} aria-hidden="true" />} fuente="DefiLlama" nota={liquidityMeta?.note}>
+      La liquidez en stablecoins no está disponible ahora mismo. Vuelve sola en cuanto responda
+      la fuente.
+    </CuadroNoDisponible>
+  );
+
+  if (parte === 'valoracion') return valoracion;
+  if (parte === 'actividad') return actividad;
+  if (parte === 'liquidez') return liquidez;
+
   return (
     <div className="space-y-4 sm:space-y-6">
-      {/* Si una de sus fuentes falla, su cuadro sigue ahí con el aviso: antes desaparecía. */}
-      {data.cycle ? (
-        <CycleValuation cycle={data.cycle} meta={cycleMeta} />
-      ) : (
-        <CuadroNoDisponible title="Valoración del ciclo" icon={<Gauge size={20} aria-hidden="true" />} fuente="Coin Metrics" nota={cycleMeta?.note}>
-          La valoración del ciclo (MVRV, beneficio latente, precio realizado) no está disponible ahora
-          mismo. Vuelve sola en cuanto responda la fuente.
-        </CuadroNoDisponible>
-      )}
-
-      {metrics.length === 0 ? (
-        <CuadroNoDisponible title="Actividad de la red" icon={<Activity size={20} aria-hidden="true" />} fuente="Coin Metrics" nota={activityMeta?.note}>
-          La actividad de la red (transacciones, direcciones activas, comisiones) no está disponible
-          ahora mismo. Vuelve sola en cuanto responda la fuente.
-        </CuadroNoDisponible>
-      ) : (
-        <CollapsibleCard
-          title="Actividad de la red"
-          icon={<Activity size={20} aria-hidden="true" />}
-          info="Métricas reales de la cadena de Bitcoin (Coin Metrics Community). Reflejan seguridad, uso y actividad. Se publican una vez al día."
-          badge={<FreshnessBadge meta={activityMeta} daily />}
-        >
-          <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
-            {metrics.map((m) => (
-              <MetricTile key={m.id} m={m} />
-            ))}
-          </div>
-        </CollapsibleCard>
-      )}
-
-      {data.liquidity ? (
-        <LiquidityCard liquidity={data.liquidity} meta={liquidityMeta} />
-      ) : (
-        <CuadroNoDisponible title="Liquidez en stablecoins" icon={<Layers size={20} aria-hidden="true" />} fuente="DefiLlama" nota={liquidityMeta?.note}>
-          La liquidez en stablecoins no está disponible ahora mismo. Vuelve sola en cuanto responda
-          la fuente.
-        </CuadroNoDisponible>
-      )}
+      {valoracion}
+      {actividad}
+      {liquidez}
     </div>
   );
 }

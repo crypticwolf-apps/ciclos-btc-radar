@@ -9,8 +9,8 @@ import { useCurrency } from '@/contexts/CurrencyContext';
 import { PHASES } from '@/data/phases';
 import { PHASE_FROM_CODE } from '@/lib/cycle/phaseRule';
 import { riesgoDe, scoreColor, scoreLabel } from '@/lib/score/opportunityScore';
-import { snapshotHace, type DailySnapshot } from '@/lib/score/snapshot';
-import type { CyclePhaseId } from '@/types';
+import { conHoy, snapshotHace, type DailySnapshot } from '@/lib/score/snapshot';
+import type { CyclePhaseId, OpportunityScore } from '@/types';
 import { cx, formatDateEs, formatNumberEs } from '@/lib/format';
 import { CuadroNoDisponible } from '@/components/ui/CuadroNoDisponible';
 
@@ -65,8 +65,20 @@ function tramos(items: { day: string; fase: CyclePhaseId }[]): Tramo[] {
   return out;
 }
 
-/** Las dos tarjetas de evolución, o solo una (`parte`) para repartirlas en columnas. */
-export function ScoreHistoryCard({ parte }: { parte?: 'fase' | 'temperatura' } = {}) {
+/** El momento actual: la temperatura y la fase en vivo, las del termómetro y la rueda. */
+export interface Actual {
+  opportunity: OpportunityScore;
+  fase: CyclePhaseId;
+  /** Precio de BTC en dólares. */
+  precio: number | null;
+}
+
+/**
+ * Las dos tarjetas de evolución, o solo una (`parte`) para repartirlas en
+ * columnas. Con `actual`, el punto de hoy es el dato en vivo: «hoy» dice lo
+ * mismo que el termómetro y la rueda de fases.
+ */
+export function ScoreHistoryCard({ parte, actual }: { parte?: 'fase' | 'temperatura'; actual?: Actual } = {}) {
   const q = useScoreHistory();
   const res = q.data?.data;
 
@@ -98,26 +110,42 @@ export function ScoreHistoryCard({ parte }: { parte?: 'fase' | 'temperatura' } =
 
   return (
     <>
-      {parte !== 'temperatura' && (res.fases && res.fases.fases.length > 1 ? <PhaseHistoryCard h={res.fases} /> : faseNoDisponible)}
-      {parte !== 'fase' && res.configured && <ScoreCard days={res.days} />}
+      {parte !== 'temperatura' && (res.fases && res.fases.fases.length > 1 ? <PhaseHistoryCard h={res.fases} actual={actual} /> : faseNoDisponible)}
+      {parte !== 'fase' && res.configured && (
+        <ScoreCard
+          days={actual ? conHoy(res.days, { ...actual.opportunity, fase: actual.fase, precio: actual.precio }) : res.days}
+        />
+      )}
     </>
   );
 }
 
 // --- Fase del ciclo desde 2018 -------------------------------------------------
 
-function PhaseHistoryCard({ h }: { h: PhaseHistory }) {
+function PhaseHistoryCard({ h, actual }: { h: PhaseHistory; actual?: Actual }) {
   const { formatFromUsd } = useCurrency();
   const [rango, setRango] = useState<Rango>('365');
+  const faseAhora = actual?.fase;
+  const precioAhora = actual?.precio ?? null;
 
   const todos = useMemo(() => {
     const t0 = Date.parse(`${h.desde}T00:00:00Z`);
-    return [...h.fases].map((code, i) => ({
+    const dias: { day: string; fase: CyclePhaseId; precio: number | null }[] = [...h.fases].map((code, i) => ({
       day: diaDe(t0 + i * DAY),
       fase: PHASE_FROM_CODE[code] ?? 'acumulacion',
       precio: h.precios[i] ?? null,
     }));
-  }, [h]);
+    // Hoy, la fase en vivo (la de la rueda): el servidor calcula cada día con
+    // su cierre, y el de hoy aún no ha cerrado.
+    if (faseAhora) {
+      const hoy = diaDe(Date.now());
+      const ultimo = dias[dias.length - 1];
+      // Si el de hoy ya está, solo cambia su fase: su precio es el de la serie.
+      if (ultimo?.day === hoy) dias[dias.length - 1] = { ...ultimo, fase: faseAhora };
+      else if (!ultimo || ultimo.day < hoy) dias.push({ day: hoy, fase: faseAhora, precio: precioAhora ?? ultimo?.precio ?? null });
+    }
+    return dias;
+  }, [h, faseAhora, precioAhora]);
 
   const vista = rango === 'todo' ? todos : todos.slice(-Number(rango));
   const segmentos = tramos(vista);

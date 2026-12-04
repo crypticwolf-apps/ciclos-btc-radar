@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { ChartNoAxesCombined, Coins, Repeat2, Thermometer } from 'lucide-react';
+import { Blocks, CandlestickChart, ChartNoAxesCombined, Coins, Landmark, Repeat2, Thermometer, type LucideIcon } from 'lucide-react';
+import { cx } from '@/lib/format';
 import type { MarketData } from '@/types';
 import { Columnas, type ItemColumna } from '@/components/layout/Columnas';
 import { Zona } from '@/components/layout/Zona';
@@ -16,7 +17,7 @@ import { TermometroCard } from '@/components/sections/TermometroCard';
 import { MiedoCodiciaCard } from '@/components/sections/MiedoCodiciaCard';
 import { AltseasonResumen } from '@/components/altseason/AltseasonResumenCard';
 import { CuadroAltseason } from '@/components/altseason/AltseasonView';
-import { DesgloseCard, MotivosCard } from '@/components/sections/SummarySection';
+import { DesgloseCard } from '@/components/sections/SummarySection';
 import { ScoreHistoryCard } from '@/components/sections/ScoreHistoryCard';
 import { MarketPressureCard } from '@/components/sections/MarketPressureCard';
 import { LeverageCard } from '@/components/sections/LeverageCard';
@@ -39,9 +40,10 @@ import { MacroSection } from '@/components/sections/MacroSection';
 //         al final.
 //     Antes iban en un solo reparto y el cuadrado mezclaba los dos: arriba, al
 //     lado del precio, salían cuadros del Altseason antes que su marcador.
-//   · Temperatura: el termómetro, qué la sube y qué la baja, su evolución, la
-//     fase día a día y el desglose por bloques (a todo el ancho, en columnas).
-//   · Análisis: todos los indicadores, con el miedo y codicia.
+//   · Temperatura: el termómetro (con qué la sube y qué la baja dentro), su
+//     evolución, la fase día a día y el desglose por bloques.
+//   · Análisis, en tres bloques como las subpestañas del móvil: Mercado (con el
+//     miedo y codicia), On-chain y Macro (la liquidez y el entorno macro).
 //
 // Cada cuadro se monta al acercarse a pantalla (o a los pocos segundos), para
 // que la hoja abra rápido. `alto` es lo que mide cada uno en escritorio: su hueco
@@ -50,7 +52,8 @@ import { MacroSection } from '@/components/sections/MacroSection';
 // =============================================================================
 
 export function ZonasDetalle({ data }: { data: MarketData }) {
-  const hayMotivos = data.opportunity.suben.length > 0 || data.opportunity.bajan.length > 0;
+  // La temperatura y la fase de ahora: el punto de hoy de su evolución.
+  const actual = { opportunity: data.opportunity, fase: data.fase.id, precio: data.bitcoin.precio };
 
   const bitcoin: ItemColumna[] = [
     { clave: 'precio', alto: 710, grafico: 320, nodo: <PriceChartCard cabecera={<PrecioEnVivo data={data} />} /> },
@@ -79,36 +82,42 @@ export function ZonasDetalle({ data }: { data: MarketData }) {
     { clave: 'ranking', alto: 937, ancho: true, alFinal: true, nodo: <CuadroAltseason parte="ranking" /> },
   ];
 
+  // Qué reduce y qué aumenta el riesgo van dentro del termómetro, y el desglose,
+  // en su columna con los bloques de dos en dos: así la zona cuadra sin dejar el
+  // termómetro flotando en un cuadro estirado ni huecos entre los bloques.
   const temperatura: ItemColumna[] = [
-    { clave: 'termometro', alto: 513, grafico: 300, nodo: <TermometroCard data={data} /> },
-    ...(hayMotivos
-      ? [
-          { clave: 'reduce', alto: 240, nodo: <MotivosCard data={data} sentido="reduce" /> },
-          { clave: 'aumenta', alto: 160, nodo: <MotivosCard data={data} sentido="aumenta" /> },
-        ]
-      : []),
-    { clave: 'evolucion', alto: 414, grafico: 240, nodo: <ScoreHistoryCard parte="temperatura" /> },
-    { clave: 'fase-dia', alto: 550, grafico: 208, nodo: <ScoreHistoryCard parte="fase" /> },
-    // Los bloques, a todo el ancho y repartidos en columnas: en una sola, la
-    // lista era la más larga de la hoja.
-    { clave: 'desglose', alto: 470, ancho: true, alFinal: true, nodo: <DesgloseCard data={data} columnas /> },
+    { clave: 'termometro', alto: 700, grafico: 300, nodo: <TermometroCard data={data} motivos /> },
+    { clave: 'evolucion', alto: 414, grafico: 240, nodo: <ScoreHistoryCard parte="temperatura" actual={actual} /> },
+    { clave: 'fase-dia', alto: 550, grafico: 208, nodo: <ScoreHistoryCard parte="fase" actual={actual} /> },
+    { clave: 'desglose', alto: 840, nodo: <DesgloseCard data={data} columnas /> },
   ];
 
-  const analisis: ItemColumna[] = [
+  // Análisis, en tres bloques como las subpestañas del móvil: el mercado, la
+  // cadena y el entorno macro, cada uno cuadrado por su cuenta.
+  const mercado: ItemColumna[] = [
     // Con datos en vivo: solo los piden mientras se ven.
     { clave: 'presion', alto: 251, nodo: <EnVista>{(vivo) => <MarketPressureCard vivo={vivo} />}</EnVista> },
     { clave: 'apalancamiento', alto: 425, nodo: <EnVista>{(vivo) => <LeverageCard data={data} vivo={vivo} />}</EnVista> },
-    { clave: 'red', alto: 274, nodo: <NetworkCard /> },
+    { clave: 'miedo', alto: 483, nodo: <MiedoCodiciaCard data={data} /> },
+    { clave: 'rsi', alto: 483, grafico: 256, nodo: <RsiFearSection data={data} parte="rsi" /> },
     { clave: 'caidas', alto: 685, grafico: 320, nodo: <DrawdownsSection data={data} /> },
     { clave: 'suelo', alto: 519, grafico: 320, nodo: <RisingFloorSection data={data} /> },
+  ];
+
+  const onchain: ItemColumna[] = [
+    { clave: 'red', alto: 274, nodo: <NetworkCard /> },
     { clave: 'divergencia', alto: 500, grafico: 256, nodo: <SmartMoneySection data={data} /> },
-    { clave: 'rsi', alto: 483, grafico: 256, nodo: <RsiFearSection data={data} parte="rsi" /> },
-    { clave: 'miedo', alto: 483, nodo: <MiedoCodiciaCard data={data} /> },
-    { clave: 'onchain', alto: 860, nodo: <OnchainSection /> },
-    // Diecinueve fichas: a todo el ancho y al final, cada grupo en su fila. En
-    // una columna sería tan alto que descuadraría la zona.
-    { clave: 'macro', alto: 1410, ancho: true, alFinal: true, nodo: <MacroSection data={data} parte="tablero" /> },
+    { clave: 'valoracion', alto: 380, nodo: <OnchainSection parte="valoracion" /> },
+    { clave: 'actividad', alto: 240, nodo: <OnchainSection parte="actividad" /> },
+    { clave: 'stablecoins', alto: 260, nodo: <OnchainSection parte="liquidez" /> },
+  ];
+
+  // El ciclo de liquidez M2 y, a todo el ancho, el entorno macro: diecinueve
+  // fichas, cada grupo en su fila. En una columna sería tan alto que
+  // descuadraría la zona.
+  const macro: ItemColumna[] = [
     { clave: 'liquidez', alto: 539, grafico: 320, nodo: <MacroSection data={data} parte="liquidez" /> },
+    { clave: 'macro', alto: 1410, ancho: true, alFinal: true, nodo: <MacroSection data={data} parte="tablero" /> },
   ];
 
   return (
@@ -120,10 +129,23 @@ export function ZonasDetalle({ data }: { data: MarketData }) {
         </Bloque>
       </Zona>
       <Zona id="temperatura" titulo="Temperatura" icono={Thermometer}>
-        <Columnas items={diferir(temperatura)} />
+        {/* Cuatro cuadros de alturas muy distintas: en tres o cuatro columnas
+            no cuadraban sin dejar huecos. En dos, el termómetro y el desglose a
+            un lado y los dos gráficos, que crecen, al otro. */}
+        <Columnas items={diferir(temperatura)} maxColumnas={2} />
       </Zona>
       <Zona id="analisis" titulo="Análisis" icono={ChartNoAxesCombined}>
-        <Columnas items={diferir(analisis)} />
+        <Bloque id="zona-mercado" titulo="Mercado" icono={CandlestickChart} primero>
+          <Columnas items={diferir(mercado)} maxColumnas={3} />
+        </Bloque>
+        <Bloque id="zona-onchain" titulo="On-chain" icono={Blocks}>
+          {/* Un solo gráfico entre cinco cuadros: en dos columnas es él quien
+              crece para cuadrar; en más, quedaban huecos al pie. */}
+          <Columnas items={diferir(onchain)} maxColumnas={2} />
+        </Bloque>
+        <Bloque id="zona-macro" titulo="Macro" icono={Landmark}>
+          <Columnas items={diferir(macro)} />
+        </Bloque>
       </Zona>
     </>
   );
@@ -133,11 +155,24 @@ export function ZonasDetalle({ data }: { data: MarketData }) {
  * Un bloque dentro de una zona, con un título aún más fino que el de la zona.
  * Un `div` y no una sección: los cuadros siguen siendo de su zona.
  */
-function Bloque({ id, titulo, children }: { id: string; titulo: string; children: ReactNode }) {
+function Bloque({
+  id,
+  titulo,
+  icono: Icono = Coins,
+  primero = false,
+  children,
+}: {
+  id: string;
+  titulo: string;
+  icono?: LucideIcon;
+  /** El primero de su zona, justo bajo su título: sin aire de más encima. */
+  primero?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div id={id} className="mt-6 scroll-mt-20">
+    <div id={id} className={cx(primero ? 'mt-1' : 'mt-6', 'scroll-mt-20')}>
       <h3 className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-muted">
-        <Coins size={13} strokeWidth={2.5} className="text-btc" aria-hidden="true" />
+        <Icono size={13} strokeWidth={2.5} className="text-btc" aria-hidden="true" />
         {titulo}
         <span className="h-px flex-1 bg-gradient-to-r from-orange-400/35 via-orange-400/10 to-transparent" aria-hidden="true" />
       </h3>

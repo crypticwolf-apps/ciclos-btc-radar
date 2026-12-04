@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
-import type { CyclesSubview, MarketData } from '@/types';
+import type { AnalisisSubview, CyclesSubview, MarketData } from '@/types';
 import { useTheme } from '@/hooks/useTheme';
 import { useMarketData } from '@/hooks/useMarketData';
 import { destinoEscritorio, scrollToAnchor, useAppNavigation } from '@/hooks/useAppNavigation';
@@ -59,7 +59,7 @@ export default function App() {
   useEffect(() => {
     if (!escritorio) return;
     if (navigation.view === 'ajustes') setPanelAjustes(true);
-    const destino = destinoEscritorio(navigation.view, navigation.sub, window.location.hash);
+    const destino = destinoEscritorio(navigation.view, navigation.sub, window.location.hash, navigation.subAnalisis);
     if (destino) scrollToAnchor(destino);
     // Solo al abrir (o al pasar a escritorio), no en cada cambio.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -89,7 +89,7 @@ export default function App() {
         <div id="view-content" className="min-w-0 scroll-mt-3 lg:scroll-mt-20">
           {/* Si una pestaña falla al cargar o al dibujarse, aviso con «Recargar» en
               vez de pantalla en blanco; al cambiar de pestaña se vuelve a intentar. */}
-          <ErrorBoundary resetKey={`${navigation.view}/${navigation.sub}`}>
+          <ErrorBoundary resetKey={`${navigation.view}/${navigation.sub}/${navigation.subAnalisis}`}>
             <Suspense fallback={<Skeleton className="h-[420px]" />}>
               {escritorio ? (
                 <DataGate data={data} loading={loading} error={error} onRetry={refresh}>
@@ -109,10 +109,13 @@ export default function App() {
                     onGoToScore={() => navigation.goTo('temperatura')}
                     sub={navigation.sub}
                     onSubChange={navigation.goToSub}
+                    subAnalisis={navigation.subAnalisis}
+                    onSubAnalisisChange={navigation.goToSubAnalisis}
+                    onGoToMacro={() => navigation.goTo('analisis', 'macro')}
                     onGoToAltseason={() => navigation.goTo('ciclos', 'altseason')}
                     onGoToPrice={() => navigation.goTo('ciclos', 'bitcoin')}
                     onGoToPhase={() => navigation.goTo('ciclos', 'bitcoin', 'fase-actual')}
-                    onGoToFearGreed={() => navigation.goTo('analisis', 'bitcoin', 'miedo-codicia')}
+                    onGoToFearGreed={() => navigation.goTo('analisis', 'mercado', 'miedo-codicia')}
                     ajustes={<CuadrosAjustes theme={theme} onToggleTheme={toggle} refreshing={refreshing} onRefresh={refresh} />}
                   />
                 </>
@@ -178,6 +181,9 @@ function CurrentView({
   onGoToScore,
   sub,
   onSubChange,
+  subAnalisis,
+  onSubAnalisisChange,
+  onGoToMacro,
   onGoToAltseason,
   onGoToPrice,
   onGoToPhase,
@@ -192,6 +198,9 @@ function CurrentView({
   onGoToScore: () => void;
   sub: CyclesSubview;
   onSubChange: (sub: CyclesSubview) => void;
+  subAnalisis: AnalisisSubview;
+  onSubAnalisisChange: (sub: AnalisisSubview) => void;
+  onGoToMacro: () => void;
   onGoToAltseason: () => void;
   onGoToPrice: () => void;
   onGoToPhase: () => void;
@@ -214,6 +223,7 @@ function CurrentView({
                 onGoToPrice={onGoToPrice}
                 onGoToPhase={onGoToPhase}
                 onGoToFearGreed={onGoToFearGreed}
+                onGoToMacro={onGoToMacro}
               />
             </div>
           )}
@@ -221,7 +231,7 @@ function CurrentView({
             <CyclesView data={market} sub={sub} onSubChange={onSubChange} />
           )}
           {view === 'temperatura' && <SummarySection data={market} />}
-          {view === 'analisis' && <AnalysisView data={market} />}
+          {view === 'analisis' && <AnalysisView data={market} sub={subAnalisis} onSubChange={onSubAnalisisChange} />}
         </>
       )}
     </DataGate>

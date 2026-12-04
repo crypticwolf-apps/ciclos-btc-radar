@@ -179,6 +179,21 @@ test('en 1920 × 1080: cada cuadro en su zona, una sola vez, sin pisarse y con c
   expect(bloques.alt).toEqual(expect.arrayContaining(['altseason', 'categorias', 'ranking']));
   expect(bloques.enOrden, 'el bloque de Bitcoin va entero encima del de Altseason').toBe(true);
 
+  // Análisis, en tres bloques como las subpestañas del móvil, en ese orden.
+  const bloqueDe = (titulo: string) =>
+    page.evaluate((titulo) => {
+      const t = [...document.querySelectorAll('#zona-analisis [data-titulo]')].find((e) => e.textContent?.trim().startsWith(titulo));
+      return t?.closest('[id^="zona-mercado"], [id^="zona-onchain"], [id^="zona-macro"]')?.id ?? null;
+    }, titulo);
+  expect(await bloqueDe('Fear & Greed Index')).toBe('zona-mercado');
+  expect(await bloqueDe('Red Bitcoin')).toBe('zona-onchain');
+  expect(await bloqueDe('Liquidez en stablecoins')).toBe('zona-onchain');
+  expect(await bloqueDe('Entorno macro')).toBe('zona-macro');
+  const orden = await page.evaluate(() =>
+    ['zona-mercado', 'zona-onchain', 'zona-macro'].map((id) => document.getElementById(id)!.getBoundingClientRect().top),
+  );
+  expect(orden).toEqual([...orden].sort((a, b) => a - b));
+
 
   // Ningún cuadro pisa a otro (se mira varias veces: los datos en vivo cambian alturas).
   for (let i = 0; i < 3; i++) {

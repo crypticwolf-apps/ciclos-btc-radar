@@ -247,8 +247,14 @@ function graficoDe(tarjeta: HTMLElement | null): HTMLElement | null {
   return mejor;
 }
 
-export function Columnas({ items }: { items: readonly ItemColumna[] }) {
-  const n = useNumColumnas();
+/**
+ * `maxColumnas`: como mucho tantas columnas aunque la pantalla dé para más.
+ * Para una zona de pocos cuadros de alturas muy distintas, que en cuatro
+ * columnas no se puede cuadrar sin estirar los gráficos más del doble.
+ */
+export function Columnas({ items, maxColumnas }: { items: readonly ItemColumna[]; maxColumnas?: 2 | 3 }) {
+  const todas = useNumColumnas();
+  const n = maxColumnas && todas > maxColumnas ? maxColumnas : todas;
 
   if (n === 1) {
     return (

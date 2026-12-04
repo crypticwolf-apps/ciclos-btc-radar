@@ -304,4 +304,6 @@ export type PrimaryView = 'inicio' | 'ciclos' | 'temperatura' | 'analisis' | 'aj
 
 /** Subapartados DENTRO de la pestaña Ciclos. Altseason vive aquí, no en Análisis. */
 export type CyclesSubview = 'bitcoin' | 'altseason' | 'comparativa';
+/** Subapartados de Análisis en el móvil. */
+export type AnalisisSubview = 'mercado' | 'onchain' | 'macro';
 

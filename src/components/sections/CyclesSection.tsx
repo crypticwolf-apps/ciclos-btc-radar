@@ -64,6 +64,15 @@ export function GraficoCiclosCard({ data }: { data: MarketData }) {
   }, [puntos]);
   const marca = (value: number) =>
     formatDirect(value, { compact: true, maximumFractionDigits: value > 0 && value < 1 ? 2 : 0 });
+  // Un año con pico y suelo («jun 2011», «nov 2011»): en el eje, el año una sola
+  // vez; el mes sale al pasar por el punto.
+  const etiquetaEje = useMemo(() => {
+    const anio = (y: string) => /\d{4}$/.exec(y)?.[0] ?? y;
+    const segundos = new Set(
+      puntos.filter((p, i) => i > 0 && anio(p.year) === anio(puntos[i - 1]!.year)).map((p) => p.year),
+    );
+    return (y: string) => (segundos.has(y) ? '' : anio(y));
+  }, [puntos]);
 
   return (
     <ChartCard
@@ -89,7 +98,7 @@ export function GraficoCiclosCard({ data }: { data: MarketData }) {
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--grid-line)" />
-            <XAxis dataKey="year" stroke="var(--text-muted)" tick={{ fill: 'var(--text-muted)', fontSize: 10 }} minTickGap={26} />
+            <XAxis dataKey="year" stroke="var(--text-muted)" tick={{ fill: 'var(--text-muted)', fontSize: 10 }} minTickGap={26} tickFormatter={etiquetaEje} />
             <YAxis stroke="var(--text-muted)" tick={{ fill: 'var(--text-muted)', fontSize: 10 }} scale={log ? 'log' : 'linear'} domain={log ? [decadas?.[0] ?? 0.1, (max: number) => max * 1.6] : [0, (max: number) => Math.ceil(max * 1.1)]} ticks={log ? decadas : undefined} tickFormatter={(value) => marca(Number(value))} width={66} />
             <Tooltip content={<ChartTooltip titleKey="year" renderBody={(point) => (
               <div>

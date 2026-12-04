@@ -58,3 +58,38 @@ export function snapshotHace(days: readonly DailySnapshot[], dias: number): Dail
   for (const d of days) if (Date.parse(d.day) <= objetivo) found = d;
   return found;
 }
+
+/** Lo que hace falta del momento actual para ponerlo como el punto de hoy. */
+export interface FotoAhora {
+  score: number;
+  confianza: Confidence;
+  cobertura: number;
+  bloques?: { id: BlockId; score: number | null }[];
+  fase?: CyclePhaseId;
+  precio?: number | null;
+}
+
+/**
+ * El histórico con el dato de AHORA como el punto de hoy: sustituye al de hoy
+ * si ya se guardó, o se añade al final. Así «Hoy», los cambios a 7 y 30 días y
+ * el termómetro hablan del mismo número: antes el histórico enseñaba la última
+ * foto guardada, que podía ser de ayer o de hace unas horas, y no cuadraba con
+ * el termómetro de al lado.
+ */
+export function conHoy(days: readonly DailySnapshot[], ahora: FotoAhora, now = new Date()): DailySnapshot[] {
+  const day = now.toISOString().slice(0, 10);
+  const last = days[days.length - 1];
+  // Con el reloj del dispositivo atrasado, el histórico manda.
+  if (last && last.day > day) return [...days];
+  const punto: DailySnapshot = {
+    day,
+    at: now.toISOString(),
+    score: ahora.score,
+    confianza: ahora.confianza,
+    cobertura: ahora.cobertura,
+    fase: ahora.fase ?? last?.fase ?? 'acumulacion',
+    bloques: ahora.bloques ? Object.fromEntries(ahora.bloques.map((b) => [b.id, b.score])) : (last?.bloques ?? {}),
+    precio: ahora.precio ?? last?.precio ?? null,
+  };
+  return last && last.day === day ? [...days.slice(0, -1), punto] : [...days, punto];
+}

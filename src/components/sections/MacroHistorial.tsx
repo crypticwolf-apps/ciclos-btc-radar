@@ -1,9 +1,11 @@
 import { useId, useMemo, useState } from 'react';
-import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { RefreshCw } from 'lucide-react';
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bitcoin, RefreshCw } from 'lucide-react';
 import type { MacroIndicator } from '@/types';
 import type { MacroHistory } from '@/types/macro';
+import type { PriceHistory } from '@/types/market';
 import { useEnvelopeQuery } from '@/hooks/useEnvelopeQuery';
+import { useCurrency } from '@/contexts/CurrencyContext';
 import { Ventana } from '@/components/ui/Ventana';
 import { SegmentedControl } from '@/components/ui/Controls';
 import { Skeleton } from '@/components/ui/LoadingSkeleton';
@@ -21,10 +23,33 @@ import { ESTADO, FRECUENCIA, NOMBRE_FUENTE, REFERENCIAS, fechaCorta, fechaDato }
 // ayudan a leerlo (el objetivo del 2 % de la Fed, el cero…), el máximo, el
 // mínimo y la media del periodo, qué es y de dónde sale. Se pide al abrir y se
 // guarda: volver a abrirla no repite la petición.
+//
+// «Comparar con BTC» dibuja encima el precio de Bitcoin (eje de la derecha, en
+// escala logarítmica), para ver de un vistazo cómo se ha movido con la
+// liquidez, la inflación o los tipos. Usa el mismo histórico que el gráfico del
+// precio: si ya se abrió, no hace otra petición.
 // =============================================================================
 
 type Rango = '1a' | '5a' | 'todo';
 const ANO = 365.25 * 86_400_000;
+const AZUL_BTC = '#38bdf8';
+
+/** El precio de cada fecha: el del último día con dato hasta entonces. */
+function precioEn(serie: readonly { t: number; price: number }[], ms: number): number | null {
+  let lo = 0;
+  let hi = serie.length - 1;
+  let found = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (serie[mid]!.t <= ms) {
+      found = mid;
+      lo = mid + 1;
+    } else hi = mid - 1;
+  }
+  // Fuera de la serie (antes de que empiece, o con un hueco de más de un mes), nada.
+  if (found < 0 || ms - serie[found]!.t > 35 * 86_400_000) return null;
+  return serie[found]!.price;
+}
 
 export default function MacroHistorial({ ind, onCerrar }: { ind: MacroIndicator; onCerrar: () => void }) {
   const q = useEnvelopeQuery<MacroHistory>(['macro', 'historico', ind.id], `/api/macro?serie=${encodeURIComponent(ind.id)}`, {
@@ -34,15 +59,27 @@ export default function MacroHistorial({ ind, onCerrar }: { ind: MacroIndicator;
   const [rango, setRango] = useState<Rango>('5a');
   const degradado = `macrohist${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
 
+  // Bitcoin encima, solo si se pide.
+  const [conBtc, setConBtc] = useState(false);
+  const { currency, formatDirect } = useCurrency();
+  const btcQ = useEnvelopeQuery<PriceHistory>(
+    ['market', 'history', 'max', currency],
+    `/api/market?series=history&days=max&vs=${currency}&historyVersion=2`,
+    { staleTimeMs: 6 * 60 * 60_000, enabled: conBtc },
+  );
+  const btc = conBtc ? (btcQ.data?.data?.points ?? null) : null;
+
   const ultimoMs = h && h.points.length > 0 ? Date.parse(h.points[h.points.length - 1]!.at) : 0;
   const anosTotales = h && h.points.length > 1 ? (ultimoMs - Date.parse(h.points[0]!.at)) / ANO : 0;
 
   const puntos = useMemo(() => {
     if (!h) return [];
-    if (rango === 'todo') return h.points;
-    const desde = ultimoMs - (rango === '1a' ? 1 : 5) * ANO;
-    return h.points.filter((p) => Date.parse(p.at) >= desde);
-  }, [h, rango, ultimoMs]);
+    const desde = rango === 'todo' ? -Infinity : ultimoMs - (rango === '1a' ? 1 : 5) * ANO;
+    const vista = h.points.filter((p) => Date.parse(p.at) >= desde);
+    if (!btc || btc.length === 0) return vista;
+    return vista.map((p) => ({ ...p, btc: precioEn(btc, Date.parse(p.at)) }));
+  }, [h, rango, ultimoMs, btc]);
+  const hayBtc = btc != null && puntos.some((p) => 'btc' in p && p.btc != null);
 
   const resumen = useMemo(() => {
     if (puntos.length === 0) return null;
@@ -111,7 +148,23 @@ export default function MacroHistorial({ ind, onCerrar }: { ind: MacroIndicator;
         </span>
       </div>
 
-      <SegmentedControl<Rango> size="sm" className="mt-4" options={opciones} value={rango} onChange={setRango} />
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <SegmentedControl<Rango> size="sm" options={opciones} value={rango} onChange={setRango} />
+        <button
+          type="button"
+          aria-pressed={conBtc}
+          onClick={() => setConBtc((v) => !v)}
+          className={cx(
+            'liquid-action inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-xs font-bold transition-colors',
+            conBtc ? '!text-sky-600 dark:!text-sky-300' : 'text-secondary',
+          )}
+        >
+          <Bitcoin size={15} aria-hidden="true" />
+          Comparar con BTC
+        </button>
+        {conBtc && btcQ.isLoading && <span className="text-[11px] text-muted">Cargando el precio…</span>}
+        {conBtc && btcQ.isError && <span className="text-[11px] text-muted">El precio de BTC no está disponible ahora.</span>}
+      </div>
 
       <div className="mt-3 h-64 min-w-0 sm:h-72">
         {q.isLoading ? (
@@ -130,7 +183,7 @@ export default function MacroHistorial({ ind, onCerrar }: { ind: MacroIndicator;
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={puntos} margin={{ top: 12, right: 8, left: 0, bottom: 0 }}>
+            <ComposedChart data={puntos} margin={{ top: 12, right: hayBtc ? 0 : 8, left: 0, bottom: 0 }}>
               <defs>
                 <linearGradient id={degradado} x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#f59e0b" stopOpacity={0.35} />
@@ -147,6 +200,7 @@ export default function MacroHistorial({ ind, onCerrar }: { ind: MacroIndicator;
                 tick={{ fill: 'var(--text-muted)', fontSize: 10 }}
               />
               <YAxis
+                yAxisId="macro"
                 width={formato === 'usd-bn' || formato === 'miles' ? 64 : 48}
                 tickFormatter={(v) => eje(Number(v))}
                 domain={['auto', 'auto']}
@@ -159,6 +213,11 @@ export default function MacroHistorial({ ind, onCerrar }: { ind: MacroIndicator;
                     renderBody={(d) => (
                       <div>
                         <p className="font-mono text-base font-bold text-primary">{conUnidad(Number(d.value))}</p>
+                        {typeof d.btc === 'number' && (
+                          <p className="font-mono text-xs font-semibold" style={{ color: AZUL_BTC }}>
+                            BTC {formatDirect(d.btc, { maximumFractionDigits: 0 })}
+                          </p>
+                        )}
                         <p className="text-xs text-muted">{fechaDato(String(d.at), frecuencia)}</p>
                       </div>
                     )}
@@ -168,6 +227,7 @@ export default function MacroHistorial({ ind, onCerrar }: { ind: MacroIndicator;
               {(REFERENCIAS[ind.id] ?? []).map((r) => (
                 <ReferenceLine
                   key={r.y}
+                  yAxisId="macro"
                   y={r.y}
                   stroke="var(--text-muted)"
                   strokeDasharray="4 4"
@@ -175,11 +235,57 @@ export default function MacroHistorial({ ind, onCerrar }: { ind: MacroIndicator;
                   label={{ value: r.texto, position: 'insideTopLeft', fill: 'var(--text-muted)', fontSize: 10 }}
                 />
               ))}
-              <Area type="monotone" dataKey="value" stroke="#f59e0b" strokeWidth={2} fill={`url(#${degradado})`} dot={false} isAnimationActive={false} />
-            </AreaChart>
+              <Area
+                yAxisId="macro"
+                type="monotone"
+                dataKey="value"
+                stroke="#f59e0b"
+                strokeWidth={2}
+                fill={`url(#${degradado})`}
+                dot={false}
+                isAnimationActive={false}
+              />
+              {hayBtc && (
+                <>
+                  <YAxis
+                    yAxisId="btc"
+                    orientation="right"
+                    scale="log"
+                    domain={['auto', 'auto']}
+                    width={56}
+                    tickFormatter={(v) => formatDirect(Number(v), { compact: true, maximumFractionDigits: 0 })}
+                    stroke={AZUL_BTC}
+                    tick={{ fill: AZUL_BTC, fontSize: 10 }}
+                  />
+                  <Line
+                    yAxisId="btc"
+                    type="monotone"
+                    dataKey="btc"
+                    stroke={AZUL_BTC}
+                    strokeWidth={1.75}
+                    dot={false}
+                    connectNulls
+                    isAnimationActive={false}
+                  />
+                </>
+              )}
+            </ComposedChart>
           </ResponsiveContainer>
         )}
       </div>
+
+      {hayBtc && (
+        <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-sm bg-amber-500" aria-hidden="true" />
+            {ind.nombre} (eje izquierdo)
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-0.5 w-3.5 rounded" style={{ background: AZUL_BTC }} aria-hidden="true" />
+            Precio de BTC (eje derecho, escala logarítmica)
+          </span>
+        </p>
+      )}
 
       {/* Lo que dice el periodo elegido */}
       {resumen && (

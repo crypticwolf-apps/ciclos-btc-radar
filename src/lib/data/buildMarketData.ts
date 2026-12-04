@@ -338,11 +338,18 @@ export function buildMarketData(d: DashboardResponse, sources: SourceMeta[] = []
 
   // Series históricas: todas derivadas por el backend de la serie diaria real.
   const h = d.history;
+  // Si un año tiene dos puntos (el pico y el suelo de 2011), su etiqueta lleva
+  // el mes: antes el eje decía «2011, 2011».
+  const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const veces = new Map<string, number>();
+  for (const p of h?.cyclePoints ?? []) veces.set(p.label, (veces.get(p.label) ?? 0) + 1);
   const cyclePrices: CyclePricePoint[] = (h?.cyclePoints ?? []).map((p, i, all) => {
     // El número de ciclo avanza con cada suelo confirmado.
     const cycle = all.slice(0, i + 1).filter((x) => x.kind === 'suelo').length + 1;
+    const mes = /^\d{4}-(\d{2})/.exec(p.at ?? '')?.[1];
+    const repetido = (veces.get(p.label) ?? 0) > 1 && /^\d{4}$/.test(p.label) && mes;
     return {
-      year: p.label,
+      year: repetido ? `${MESES_CORTOS[Number(mes) - 1]} ${p.label}` : p.label,
       price: p.price,
       cycle,
       phase: p.kind === 'pico' ? 'máximo' : p.kind === 'suelo' ? 'mínimo' : 'actual',

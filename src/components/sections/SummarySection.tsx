@@ -28,6 +28,9 @@ export function SummarySection({ data }: { data: MarketData }) {
   const { opportunity } = data;
   const hayMotivos = opportunity.suben.length > 0 || opportunity.bajan.length > 0;
 
+  // La temperatura y la fase de ahora: el punto de hoy de su evolución.
+  const actual = { opportunity: data.opportunity, fase: data.fase.id, precio: data.bitcoin.precio };
+
   // En el orden del móvil. En escritorio estos cuadros van sueltos en la hoja
   // única (views/HojaEscritorio).
   return (
@@ -48,8 +51,8 @@ export function SummarySection({ data }: { data: MarketData }) {
             ]
           : []),
         { clave: 'desglose', nodo: <DesgloseCard data={data} /> },
-        { clave: 'fase', nodo: <ScoreHistoryCard parte="fase" /> },
-        { clave: 'evolucion', nodo: <ScoreHistoryCard parte="temperatura" /> },
+        { clave: 'fase', nodo: <ScoreHistoryCard parte="fase" actual={actual} /> },
+        { clave: 'evolucion', nodo: <ScoreHistoryCard parte="temperatura" actual={actual} /> },
       ]}
     />
   );
@@ -84,9 +87,16 @@ export function DesgloseCard({ data, columnas }: { data: MarketData; columnas?: 
       subtitle={`${opportunity.bloquesTotales} bloques con peso propio`}
       titleClassName="text-primary"
     >
-      {/* Con `columnas` (escritorio, a todo el ancho), los bloques se reparten en
-          columnas en vez de una lista larguísima. */}
-      <div className={columnas ? 'gap-2 [column-width:20rem] [&>*]:mb-2 [&>*]:break-inside-avoid' : 'space-y-2'}>
+      {/* Con `columnas` (escritorio), los bloques en una rejilla de dos: cada
+          fila a la altura del más alto y, si sobra uno, a todo el ancho. Antes
+          iban en columnas de periódico y dejaban huecos al pie de alguna. */}
+      <div
+        className={
+          columnas
+            ? 'grid grid-cols-2 gap-2 [&>*:last-child:nth-child(odd)]:col-span-2'
+            : 'space-y-2'
+        }
+      >
         {/* Del bloque que más pesa al que menos (peso nominal); a igual peso, el orden del cálculo. */}
         {[...opportunity.bloques].sort((a, b) => b.weight - a.weight).map((block: ScoreBlock) => (
           <BlockRow key={block.id} block={block} />

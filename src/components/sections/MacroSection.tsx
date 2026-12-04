@@ -191,6 +191,7 @@ function MacroBoard({ macro, frescura }: { macro: MarketData['macro']; frescura:
 
   return (
     <CollapsibleCard
+      id="entorno-macro"
       title="Entorno macro"
       subtitle="Liquidez, inflación, tipos, empleo, crecimiento y riesgo · toca una tarjeta para ver su histórico"
       badge={

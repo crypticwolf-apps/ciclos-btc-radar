@@ -37,7 +37,9 @@ const PANTALLAS: { nombre: string; url: string; textos: string[] }[] = [
   { nombre: 'Altseason', url: '/?vista=ciclos&sub=altseason', textos: ['Altseason Score', 'Ranking de altcoins'] },
   { nombre: 'Comparativa', url: '/?vista=ciclos&sub=comparativa', textos: ['Dónde está cada ciclo'] },
   { nombre: 'Temperatura', url: '/?vista=temperatura', textos: ['Temperatura del mercado', 'La fase del ciclo, día a día'] },
-  { nombre: 'Análisis', url: '/?vista=analisis', textos: ['Divergencia on-chain', 'Valoración del ciclo'] },
+  { nombre: 'Análisis · Mercado', url: '/?vista=analisis', textos: ['Presión del mercado', 'Fear & Greed Index'] },
+  { nombre: 'Análisis · On-chain', url: '/?vista=analisis&sub=onchain', textos: ['Divergencia on-chain', 'Valoración del ciclo'] },
+  { nombre: 'Análisis · Macro', url: '/?vista=analisis&sub=macro', textos: ['Entorno macro'] },
   { nombre: 'Ajustes', url: '/?vista=ajustes', textos: ['Información', 'Alertas'] },
 ];
 
@@ -166,7 +168,7 @@ test('si una fuente falla, su cuadro sigue con su título, «No disponible» y s
     r.fulfill({ status: 500, contentType: 'application/json', body: '{"ok":false,"data":null,"meta":{"generatedAt":"","sources":[]},"error":"caída"}' }),
   );
   for (const [url, titulos] of [
-    ['/?vista=analisis', ['Red Bitcoin', 'Métricas on-chain']],
+    ['/?vista=analisis&sub=onchain', ['Red Bitcoin', 'Métricas on-chain']],
     ['/?vista=temperatura', ['La fase del ciclo, día a día']],
   ] as const) {
     await page.goto(url);
@@ -218,7 +220,7 @@ test('el gráfico de fases no repite años ni meses en el eje', async ({ page })
 });
 
 test('al tocar una tarjeta del entorno macro se abre su histórico', async ({ page }) => {
-  const errores = await abrir(page, '/?vista=analisis', 'light');
+  const errores = await abrir(page, '/?vista=analisis&sub=macro', 'light');
   const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const ficha = page.getByRole('button', { name: /^PIB real:/ });
   // El tablero se monta al acercarse: se baja hasta que aparece.
@@ -245,9 +247,42 @@ test('al tocar una tarjeta del entorno macro se abre su histórico', async ({ pa
   }
   await sinDesbordar(page);
 
+  // Con el precio de BTC encima, en su propio eje.
+  await ventana.getByRole('button', { name: 'Comparar con BTC' }).click();
+  await expect(ventana.getByRole('button', { name: 'Comparar con BTC' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(ventana.locator('.recharts-line-curve')).toBeVisible();
+  await expect(ventana.getByText('Precio de BTC (eje derecho, escala logarítmica)')).toBeVisible();
+  await sinDesbordar(page);
+
   await page.keyboard.press('Escape');
   await expect(ventana).toBeHidden();
   await expect(ficha).toBeFocused();
+  expect(errores).toEqual([]);
+});
+
+test('Análisis va en tres subapartados, y Inicio lleva al entorno macro', async ({ page }) => {
+  const errores = await abrir(page, '/?vista=analisis');
+  const nav = page.getByRole('navigation', { name: 'Apartados de Análisis' });
+  await expect(nav.getByRole('button', { name: 'Mercado' })).toHaveAttribute('aria-pressed', 'true');
+  await nav.getByRole('button', { name: 'On-chain' }).click();
+  await expect(page).toHaveURL(/vista=analisis&sub=onchain/);
+  await expect(page.getByText('Divergencia on-chain').first()).toBeVisible();
+  await nav.getByRole('button', { name: 'Macro' }).click();
+  await expect(page).toHaveURL(/sub=macro/);
+  await expect(page.locator('#entorno-macro')).toBeAttached({ timeout: 15_000 });
+
+  // Desde Inicio, la tarjeta del entorno macro lleva a su tablero.
+  await page.goto('/');
+  const verMacro = page.getByRole('link', { name: 'Ver entorno macro' });
+  for (let i = 0; i < 10 && !(await verMacro.count()); i++) await page.mouse.wheel(0, 900);
+  await expect(page.getByRole('img', { name: /a favor, .* neutrales y .* en contra de \d+ indicadores/ })).toBeVisible();
+  await verMacro.click();
+  await expect(page).toHaveURL(/vista=analisis&sub=macro/);
+  await expect(page.locator('#entorno-macro')).toBeAttached({ timeout: 15_000 });
+
+  // Un enlace con ancla abre el subapartado donde está.
+  await page.goto('/?vista=analisis#entorno-macro');
+  await expect(nav.getByRole('button', { name: 'Macro' })).toHaveAttribute('aria-pressed', 'true');
   expect(errores).toEqual([]);
 });
 
@@ -294,7 +329,7 @@ test('la amplitud enseña varios años y las altseasons anteriores', async ({ pa
 });
 
 test('todos los cuadros abren desplegados de serie, menos los de Ajustes', async ({ page }) => {
-  for (const url of ['/', '/?vista=ciclos', '/?vista=ciclos&sub=altseason', '/?vista=ciclos&sub=comparativa', '/?vista=temperatura', '/?vista=analisis']) {
+  for (const url of ['/', '/?vista=ciclos', '/?vista=ciclos&sub=altseason', '/?vista=ciclos&sub=comparativa', '/?vista=temperatura', '/?vista=analisis', '/?vista=analisis&sub=onchain', '/?vista=analisis&sub=macro']) {
     await abrir(page, url);
     // Inicio no tiene cuadros plegables; el resto, al menos uno.
     await expect(page.getByRole('navigation').first()).toBeVisible();
@@ -308,7 +343,7 @@ test('todos los cuadros abren desplegados de serie, menos los de Ajustes', async
 
 
 test('fuera de Inicio, todos los cuadros se pueden plegar', async ({ page }) => {
-  for (const url of ['/?vista=ciclos', '/?vista=ciclos&sub=altseason', '/?vista=ciclos&sub=comparativa', '/?vista=temperatura', '/?vista=analisis', '/?vista=ajustes']) {
+  for (const url of ['/?vista=ciclos', '/?vista=ciclos&sub=altseason', '/?vista=ciclos&sub=comparativa', '/?vista=temperatura', '/?vista=analisis', '/?vista=analisis&sub=onchain', '/?vista=analisis&sub=macro', '/?vista=ajustes']) {
     await abrir(page, url);
     await expect(page.getByRole('navigation').first()).toBeVisible();
     await page.waitForTimeout(1500);

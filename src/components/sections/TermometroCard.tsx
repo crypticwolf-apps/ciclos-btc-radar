@@ -1,8 +1,9 @@
 import type { MarketData } from '@/types';
-import { CollapsibleCard } from '@/components/ui/Collapsible';
+import { TrendingDown, TrendingUp } from 'lucide-react';
+import { CollapsibleCard, SubTitulo } from '@/components/ui/Collapsible';
 import { EtiquetaContexto, TermometroCristal } from '@/components/ui/TermometroCristal';
 import { useScoreHistory } from '@/hooks/useScoreHistory';
-import { snapshotHace } from '@/lib/score/snapshot';
+import { conHoy, snapshotHace } from '@/lib/score/snapshot';
 import { cx, formatNumberEs, formatPercent } from '@/lib/format';
 
 const CONFIANZA_TEXTO: Record<string, string> = {
@@ -16,12 +17,14 @@ const CONFIANZA_TEXTO: Record<string, string> = {
  * cálculo y la escala. En el móvil abre la pestaña Temperatura; en escritorio va
  * arriba del todo, con lo esencial.
  */
-export function TermometroCard({ data }: { data: MarketData }) {
+export function TermometroCard({ data, motivos = false }: { data: MarketData; motivos?: boolean }) {
   const { opportunity, bitcoin, indicators } = data;
   // Score de hace 7 días para la marca del termómetro (la misma consulta que
   // la tarjeta del histórico: no hace otra petición). Sin histórico, sin marca.
   const historial = useScoreHistory().data?.data;
-  const hace7 = historial?.configured ? (snapshotHace(historial.days, 7)?.score ?? null) : null;
+  // Contado desde hoy, con el dato de ahora: el mismo cambio que enseña la
+  // evolución de la temperatura.
+  const hace7 = historial?.configured ? (snapshotHace(conHoy(historial.days, opportunity), 7)?.score ?? null) : null;
 
   return (
     <CollapsibleCard
@@ -77,6 +80,52 @@ export function TermometroCard({ data }: { data: MarketData }) {
       <p className="relative mt-3 text-center text-[10px] text-muted sm:text-xs">
         0 = frío, contexto más favorable · 100 = caliente, riesgo máximo
       </p>
+
+      {/* Escritorio: qué la baja y qué la sube, aquí dentro y no en dos cuadros
+          sueltos que dejaban el termómetro flotando en un cuadro estirado. */}
+      {motivos && (opportunity.suben.length > 0 || opportunity.bajan.length > 0) && (
+        <div className="relative mt-4 grid gap-4 border-t border-white/10 pt-4 sm:grid-cols-2">
+          <Motivos titulo="Qué reduce el riesgo" tono="bull" motivos={opportunity.suben} />
+          <Motivos titulo="Qué aumenta el riesgo" tono="bear" motivos={opportunity.bajan} />
+        </div>
+      )}
     </CollapsibleCard>
+  );
+}
+
+function Motivos({ titulo, tono, motivos }: { titulo: string; tono: 'bull' | 'bear'; motivos: string[] }) {
+  const Icono = tono === 'bull' ? TrendingDown : TrendingUp;
+  return (
+    <div className="min-w-0">
+      <SubTitulo className="flex items-center gap-1.5 text-sm font-bold text-primary">
+        <Icono size={16} aria-hidden="true" className={tono === 'bull' ? 'text-bull' : 'text-bear'} />
+        {titulo}
+        <span
+          className={cx(
+            'ml-auto inline-flex h-6 min-w-6 items-center justify-center rounded-full border px-1.5 text-xs font-bold',
+            tono === 'bull' ? 'border-bull/40 bg-bull/10 text-emerald-700 dark:text-bull' : 'border-bear/40 bg-bear/10 text-red-700 dark:text-bear',
+          )}
+        >
+          {motivos.length}
+        </span>
+      </SubTitulo>
+      {motivos.length === 0 ? (
+        <p className="mt-2 text-xs text-muted">Ningún bloque destaca en este sentido ahora mismo.</p>
+      ) : (
+        <ul className="mt-2 space-y-1.5">
+          {motivos.map((m) => (
+            <li
+              key={m}
+              className={cx(
+                'rounded-lg border-l-2 bg-white/5 px-2.5 py-2 text-xs leading-relaxed text-secondary',
+                tono === 'bull' ? 'border-bull' : 'border-bear',
+              )}
+            >
+              {m}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

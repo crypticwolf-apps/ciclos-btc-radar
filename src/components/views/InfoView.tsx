@@ -417,7 +417,8 @@ export function InfoView() {
             <ul className="ml-4 list-disc space-y-1">
               <li>
                 <strong className="text-primary">Inicio</strong>: el precio en vivo con la rueda de
-                la fase estimada, el Altseason, la temperatura del mercado y el miedo y codicia.
+                la fase estimada, el Altseason, la temperatura del mercado, el miedo y codicia y un
+                resumen del entorno macro.
               </li>
               <li>
                 <strong className="text-primary">Ciclos</strong>: el ciclo de Bitcoin con su histórico
@@ -429,15 +430,17 @@ export function InfoView() {
                 con su termómetro y su desglose por bloques (en Inicio va un resumen).
               </li>
               <li>
-                <strong className="text-primary">Análisis</strong>: todos los indicadores
-                desplegados, cada bloque plegable por separado.
+                <strong className="text-primary">Análisis</strong>: todos los indicadores, en tres
+                apartados: Mercado (presión, apalancamiento, miedo y codicia, RSI, caídas y suelos),
+                On-chain (la red, ballenas y retail, valoración del ciclo, actividad y stablecoins) y
+                Macro (el entorno macro y el ciclo de liquidez M2).
               </li>
             </ul>
             <p>
               En el ordenador (desde 1024 px de ancho) no hay pestañas: todo va en una sola hoja,
               repartido en columnas según el tamaño del monitor, sin repetir ningún cuadro y siempre
-              desplegado. Cada cuadro está en su zona (Ciclos, Temperatura y Análisis), igual que en
-              las pestañas del móvil. El menú de la barra superior baja a cada zona, «Inicio» sube
+              desplegado. Cada cuadro está en su zona (Ciclos, Temperatura y Análisis, esta en sus
+              tres bloques), igual que en las pestañas del móvil. El menú de la barra superior baja a cada zona, «Inicio» sube
               arriba del todo y los ajustes se abren en un panel aparte.
             </p>
             <p className="rounded-xl border border-bear/20 bg-bear/5 p-3 text-xs">
