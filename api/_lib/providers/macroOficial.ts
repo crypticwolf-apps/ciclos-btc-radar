@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { fetchJson } from '../http.js';
 import { readEnv } from '../runtimeEnv.js';
+import { swr } from '../cache.js';
 import { metaFromCache, metaLocked, type ProviderResult } from '../respond.js';
 
 // =============================================================================
@@ -64,38 +65,73 @@ const BlsSchema = z.object({
     .optional(),
 });
 
-/** Lee la respuesta del BLS: solo los meses (M01-M12; M13 es la media anual). */
-export function leerBls(raw: unknown, serie: string): ObsOficial[] {
-  const r = BlsSchema.parse(raw);
-  if (r.status !== 'REQUEST_SUCCEEDED') {
-    throw new Error(`BLS ${serie}: ${r.status}${r.message?.length ? ` (${r.message.join(' ')})` : ''}`);
-  }
-  const datos = r.Results?.series.find((s) => s.seriesID === serie)?.data ?? [];
-  const puntos = datos
+/** Los meses de una serie del BLS (M01-M12; M13 es la media anual), en orden. */
+function mesesBls(datos: { year: string; period: string; value: string }[]): ObsOficial[] {
+  return datos
     .filter((d) => /^M(0[1-9]|1[0-2])$/.test(d.period))
     .map((d) => ({ date: `${d.year}-${d.period.slice(1)}-01`, value: Number(d.value.replace(/,/g, '')) }))
     .filter((d) => Number.isFinite(d.value))
     .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function estadoBls(raw: unknown, que: string) {
+  const r = BlsSchema.parse(raw);
+  if (r.status !== 'REQUEST_SUCCEEDED') {
+    throw new Error(`BLS ${que}: ${r.status}${r.message?.length ? ` (${r.message.join(' ')})` : ''}`);
+  }
+  return r;
+}
+
+/** Lee la respuesta del BLS para una serie: solo los meses. */
+export function leerBls(raw: unknown, serie: string): ObsOficial[] {
+  const r = estadoBls(raw, serie);
+  const puntos = mesesBls(r.Results?.series.find((s) => s.seriesID === serie)?.data ?? []);
   if (puntos.length === 0) throw new Error(`BLS ${serie}: sin datos${r.message?.length ? ` (${r.message.join(' ')})` : ''}`);
   return puntos;
 }
 
-export async function seriesBls(serie: string, anos: number): Promise<ObsOficial[]> {
+/**
+ * Lee la respuesta del BLS para varias series a la vez. Una serie sin datos no
+ * tumba a las demás: se queda fuera y quien la pida pasa a FRED.
+ */
+export function leerLoteBls(raw: unknown, series: readonly string[]): Record<string, ObsOficial[]> {
+  const r = estadoBls(raw, series.join(','));
+  const out: Record<string, ObsOficial[]> = {};
+  for (const id of series) {
+    const puntos = mesesBls(r.Results?.series.find((s) => s.seriesID === id)?.data ?? []);
+    if (puntos.length > 0) out[id] = puntos;
+  }
+  return out;
+}
+
+/**
+ * Varias series del BLS en UNA consulta (admite hasta 50). Con clave, el BLS da
+ * 500 consultas al día; pedirlas de una en una multiplicaba el gasto por cada
+ * arranque en frío de cada copia del servidor.
+ */
+export async function lotesBls(series: readonly string[], anos: number): Promise<Record<string, ObsOficial[]>> {
   const hasta = new Date().getUTCFullYear();
   const body = JSON.stringify({
-    seriesid: [serie],
+    seriesid: series,
     startyear: String(hasta - Math.min(anos, BLS_MAX_ANOS) + 1),
     endyear: String(hasta),
     registrationkey: readEnv('BLS_API_KEY'),
   });
   const raw = await fetchJson<unknown>(BLS, {
-    provider: `bls:${serie}`,
+    provider: 'bls',
     method: 'POST',
     body,
     headers: { 'Content-Type': 'application/json' },
-    timeoutMs: 10_000,
+    timeoutMs: 12_000,
   });
-  return leerBls(raw, serie);
+  return leerLoteBls(raw, series);
+}
+
+export async function seriesBls(serie: string, anos: number): Promise<ObsOficial[]> {
+  const lote = await lotesBls([serie], anos);
+  const puntos = lote[serie];
+  if (!puntos) throw new Error(`BLS ${serie}: sin datos`);
+  return puntos;
 }
 
 // --- BEA ----------------------------------------------------------------------
@@ -165,8 +201,10 @@ export function seriesOficial(f: FuenteOficial, anos: number): Promise<ObsOficia
 }
 
 /**
- * Para «Estado de fuentes»: ¿responde la fuente oficial? Pide una serie corta
- * (sin caché ni respaldo): así se ve si la clave de Vercel funciona.
+ * Para «Estado de fuentes»: ¿responde la fuente oficial? Pide una serie corta,
+ * sin respaldo: así se ve si la clave de Vercel funciona. Guardada 15 minutos:
+ * el panel se refresca cada minuto mientras está abierto y cada vista gastaba
+ * una consulta de la cuota diaria.
  */
 export async function probarOficial(tipo: 'bls' | 'bea'): Promise<ProviderResult<null>> {
   if (tipo === 'bls' && !blsConfigurado()) {
@@ -175,10 +213,12 @@ export async function probarOficial(tipo: 'bls' | 'bea'): Promise<ProviderResult
   if (tipo === 'bea' && !beaConfigurado()) {
     return { data: null, meta: metaLocked('bea', 'Configura BEA_API_KEY en el servidor: mientras, esos datos salen de FRED.') };
   }
-  const puntos =
-    tipo === 'bls'
-      ? await seriesBls('CUSR0000SA0L1E', 1)
-      : await seriesBea('T10101', 'Q', /^Gross domestic product$/i, 2);
-  const ultimo = puntos[puntos.length - 1]!;
-  return { data: null, meta: metaFromCache(tipo, 'live', Date.now(), { observedAt: ultimo.date }) };
+  const r = await swr(`prueba:${tipo}`, { ttlMs: 15 * 60_000, staleMs: 0 }, async () => {
+    const puntos =
+      tipo === 'bls'
+        ? await seriesBls('CUSR0000SA0L1E', 1)
+        : await seriesBea('T10101', 'Q', /^Gross domestic product$/i, 2);
+    return puntos[puntos.length - 1]!.date;
+  });
+  return { data: null, meta: metaFromCache(tipo, r.status === 'stale' ? 'stale' : r.status, r.storedAt, { observedAt: r.value }) };
 }

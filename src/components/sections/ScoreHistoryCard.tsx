@@ -182,7 +182,7 @@ function PhaseHistoryCard({ h, actual }: { h: PhaseHistory; actual?: Actual }) {
       <div className="space-y-3">
         <SegmentedControl options={RANGOS} value={rango} onChange={setRango} size="sm" />
 
-        <div data-crece className="h-40 sm:h-52">
+        <div data-crece className="h-40 sm:h-52 lg:h-64">
           <ResponsiveContainer width="100%" height="100%">
             {/* Margen a los lados (y el mismo en la franja de abajo, para que sigan
                 alineadas): la primera marca, «2018», cae en el primer día y sin él

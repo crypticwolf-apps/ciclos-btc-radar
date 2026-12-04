@@ -19,6 +19,7 @@ import { AltseasonResumen } from '@/components/altseason/AltseasonResumenCard';
 import { CuadroAltseason } from '@/components/altseason/AltseasonView';
 import { DesgloseCard } from '@/components/sections/SummarySection';
 import { ScoreHistoryCard } from '@/components/sections/ScoreHistoryCard';
+import { useScoreHistory } from '@/hooks/useScoreHistory';
 import { MarketPressureCard } from '@/components/sections/MarketPressureCard';
 import { LeverageCard } from '@/components/sections/LeverageCard';
 import { NetworkCard } from '@/components/sections/NetworkCard';
@@ -52,6 +53,9 @@ import { MacroSection } from '@/components/sections/MacroSection';
 // =============================================================================
 
 export function ZonasDetalle({ data }: { data: MarketData }) {
+  // ¿Guarda el servidor el histórico de la temperatura? Mientras se sabe, sí.
+  const historial = useScoreHistory().data?.data;
+  const sinHistorial = historial != null && !historial.configured;
   // La temperatura y la fase de ahora: el punto de hoy de su evolución.
   const actual = { opportunity: data.opportunity, fase: data.fase.id, precio: data.bitcoin.precio };
 
@@ -59,8 +63,8 @@ export function ZonasDetalle({ data }: { data: MarketData }) {
     { clave: 'precio', alto: 710, grafico: 320, nodo: <PriceChartCard cabecera={<PrecioEnVivo data={data} />} /> },
     { clave: 'grafico', alto: 528, grafico: 320, nodo: <GraficoCiclosCard data={data} /> },
     { clave: 'halving', alto: 248, nodo: <HalvingCountdown info={data.halvingInfo} /> },
-    { clave: 'halvings', alto: 520, nodo: <HistoricoHalvingsCard data={data} /> },
-    { clave: 'fase', alto: 790, grafico: 260, nodo: <FaseActualCard fase={data.fase} /> },
+    { clave: 'halvings', alto: 512, nodo: <HistoricoHalvingsCard data={data} /> },
+    { clave: 'fase', alto: 760, grafico: 260, nodo: <FaseActualCard fase={data.fase} /> },
     {
       clave: 'donde',
       alto: 342,
@@ -73,11 +77,11 @@ export function ZonasDetalle({ data }: { data: MarketData }) {
   const altseason: ItemColumna[] = [
     { clave: 'altseason', alto: 404, grafico: 200, nodo: <AltseasonResumen /> },
     { clave: 'senales-favor', alto: 206, nodo: <CuadroAltseason parte="senales-favor" /> },
-    { clave: 'senales-contra', alto: 230, nodo: <CuadroAltseason parte="senales-contra" /> },
-    { clave: 'metricas', alto: 330, nodo: <CuadroAltseason parte="metricas" /> },
+    { clave: 'senales-contra', alto: 206, nodo: <CuadroAltseason parte="senales-contra" /> },
+    { clave: 'metricas', alto: 311, nodo: <CuadroAltseason parte="metricas" /> },
     { clave: 'categorias', alto: 886, nodo: <CuadroAltseason parte="categorias" /> },
     { clave: 'amplitud', alto: 570, grafico: 256, nodo: <CuadroAltseason parte="amplitud" /> },
-    { clave: 'componentes', alto: 590, nodo: <CuadroAltseason parte="componentes" /> },
+    { clave: 'componentes', alto: 578, nodo: <CuadroAltseason parte="componentes" /> },
     // Una tabla de nueve columnas: a todo el ancho y al final.
     { clave: 'ranking', alto: 937, ancho: true, alFinal: true, nodo: <CuadroAltseason parte="ranking" /> },
   ];
@@ -86,10 +90,19 @@ export function ZonasDetalle({ data }: { data: MarketData }) {
   // en su columna con los bloques de dos en dos: así la zona cuadra sin dejar el
   // termómetro flotando en un cuadro estirado ni huecos entre los bloques.
   const temperatura: ItemColumna[] = [
-    { clave: 'termometro', alto: 700, grafico: 300, nodo: <TermometroCard data={data} motivos /> },
-    { clave: 'evolucion', alto: 414, grafico: 240, nodo: <ScoreHistoryCard parte="temperatura" actual={actual} /> },
-    { clave: 'fase-dia', alto: 550, grafico: 208, nodo: <ScoreHistoryCard parte="fase" actual={actual} /> },
-    { clave: 'desglose', alto: 840, nodo: <DesgloseCard data={data} columnas /> },
+    { clave: 'termometro', alto: 775, grafico: 300, nodo: <TermometroCard data={data} motivos /> },
+    // Sin histórico guardado en el servidor (sin Redis), la evolución no sale:
+    // fuera del reparto, o dejaba un hueco del alto de una columna.
+    ...(sinHistorial
+      ? []
+      : [{ clave: 'evolucion', alto: 414, grafico: 240, nodo: <ScoreHistoryCard parte="temperatura" actual={actual} /> }]),
+    { clave: 'fase-dia', alto: 619, grafico: 256, nodo: <ScoreHistoryCard parte="fase" actual={actual} /> },
+    // Con la evolución, el desglose va en su columna; sin ella, solo quedarían
+    // tres cuadros que no cuadran: el termómetro y la fase, uno junto al otro, y
+    // el desglose a todo el ancho debajo.
+    sinHistorial
+      ? { clave: 'desglose', alto: 520, ancho: true, alFinal: true, nodo: <DesgloseCard data={data} columnas="ancho" /> }
+      : { clave: 'desglose', alto: 923, nodo: <DesgloseCard data={data} columnas="dos" /> },
   ];
 
   // Análisis, en tres bloques como las subpestañas del móvil: el mercado, la
@@ -97,19 +110,19 @@ export function ZonasDetalle({ data }: { data: MarketData }) {
   const mercado: ItemColumna[] = [
     // Con datos en vivo: solo los piden mientras se ven.
     { clave: 'presion', alto: 251, nodo: <EnVista>{(vivo) => <MarketPressureCard vivo={vivo} />}</EnVista> },
-    { clave: 'apalancamiento', alto: 425, nodo: <EnVista>{(vivo) => <LeverageCard data={data} vivo={vivo} />}</EnVista> },
+    { clave: 'apalancamiento', alto: 411, nodo: <EnVista>{(vivo) => <LeverageCard data={data} vivo={vivo} />}</EnVista> },
     { clave: 'miedo', alto: 483, nodo: <MiedoCodiciaCard data={data} /> },
     { clave: 'rsi', alto: 483, grafico: 256, nodo: <RsiFearSection data={data} parte="rsi" /> },
-    { clave: 'caidas', alto: 685, grafico: 320, nodo: <DrawdownsSection data={data} /> },
+    { clave: 'caidas', alto: 673, grafico: 320, nodo: <DrawdownsSection data={data} /> },
     { clave: 'suelo', alto: 519, grafico: 320, nodo: <RisingFloorSection data={data} /> },
   ];
 
   const onchain: ItemColumna[] = [
     { clave: 'red', alto: 274, nodo: <NetworkCard /> },
-    { clave: 'divergencia', alto: 500, grafico: 256, nodo: <SmartMoneySection data={data} /> },
-    { clave: 'valoracion', alto: 380, nodo: <OnchainSection parte="valoracion" /> },
-    { clave: 'actividad', alto: 240, nodo: <OnchainSection parte="actividad" /> },
-    { clave: 'stablecoins', alto: 260, nodo: <OnchainSection parte="liquidez" /> },
+    { clave: 'divergencia', alto: 488, grafico: 256, nodo: <SmartMoneySection data={data} /> },
+    { clave: 'valoracion', alto: 373, nodo: <OnchainSection parte="valoracion" /> },
+    { clave: 'actividad', alto: 179, nodo: <OnchainSection parte="actividad" /> },
+    { clave: 'stablecoins', alto: 239, nodo: <OnchainSection parte="liquidez" /> },
   ];
 
   // El ciclo de liquidez M2 y, a todo el ancho, el entorno macro: diecinueve
@@ -125,7 +138,9 @@ export function ZonasDetalle({ data }: { data: MarketData }) {
       <Zona id="ciclos" titulo="Ciclos" icono={Repeat2}>
         <Columnas items={diferir(bitcoin)} />
         <Bloque id="zona-altseason" titulo="Altseason">
-          <Columnas items={diferir(altseason)} />
+          {/* En tres o cuatro columnas sus cuadros de texto (señales,
+              categorías) quedaban cortos y con hueco al pie; en dos, cuadra. */}
+          <Columnas items={diferir(altseason)} maxColumnas={2} />
         </Bloque>
       </Zona>
       <Zona id="temperatura" titulo="Temperatura" icono={Thermometer}>

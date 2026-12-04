@@ -13,6 +13,7 @@ dist-ssr
 .vite
 .vercel
 coverage
+*.tsbuildinfo
 
 # --- Config local del editor/agente ------------------------------------------
 .claude/settings.local.json

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 // @ts-expect-error — módulo JS de datos de ejemplo, sin tipos.
-import { route } from './fixtures.mjs';
+import { historial, route } from './fixtures.mjs';
 
 // =============================================================================
 // Escritorio (desde 1024 px): todo en una sola hoja, sin pestañas ni
@@ -201,8 +201,9 @@ test('en 1920 × 1080: cada cuadro en su zona, una sola vez, sin pisarse y con c
     await page.waitForTimeout(400);
   }
 
-  // Tres columnas, y en cada zona todas acaban a la misma altura: sin huecos.
-  const columnas = await page.locator('#zona-ciclos [data-clave]').evaluateAll((els) => new Set(els.filter((e) => e.getBoundingClientRect().width < 1000).map((e) => Math.round(e.getBoundingClientRect().left))).size);
+  // Tres columnas en el ciclo de Bitcoin (el Altseason va limitado a dos), y en
+  // cada zona todas acaban a la misma altura: sin huecos.
+  const columnas = await page.locator('#zona-ciclos [data-clave]').evaluateAll((els) => new Set(els.filter((e) => !e.closest('#zona-altseason') && e.getBoundingClientRect().width < 1000).map((e) => Math.round(e.getBoundingClientRect().left))).size);
   expect(columnas).toBe(3);
   const desiguales = await page.evaluate(() => {
     const out: string[] = [];
@@ -261,3 +262,22 @@ for (const ancho of [1024, 1280, 1920]) {
     expect(errores).toEqual([]);
   });
 }
+
+test('sin histórico guardado en el servidor (sin Redis), la temperatura cuadra sin huecos', async ({ page }) => {
+  const errores = await abrir(page);
+  // Como en producción sin Redis: el histórico de la fase sí, el de la temperatura no.
+  await page.route('**/api/historial', (r) =>
+    r.fulfill({ json: { ...historial, data: { ...historial.data, configured: false, days: [] } } }),
+  );
+  await page.reload();
+  await cargarTodo(page);
+  const temp = await page.evaluate(() => ({
+    claves: [...document.querySelectorAll('#zona-temperatura [data-clave]')].map((e) => (e as HTMLElement).dataset.clave),
+    vacios: [...document.querySelectorAll('#zona-temperatura [data-clave]')].filter((e) => e.getBoundingClientRect().height < 20).length,
+    huecos: [...document.querySelectorAll('#zona-temperatura [data-hueco]')].map((e) => (e as HTMLElement).dataset.hueco),
+  }));
+  expect(temp.claves).not.toContain('evolucion');
+  expect(temp.vacios).toBe(0);
+  expect(temp.huecos).toEqual([]);
+  expect(errores).toEqual([]);
+});

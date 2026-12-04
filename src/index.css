@@ -90,8 +90,11 @@ a:focus-visible {
   isolation: isolate;
 }
 
+/* Fijos a la pantalla, no a la página: colocados en % de una página que crece
+   mientras cargan los cuadros, se desplazaban solos (era casi todo el CLS de
+   escritorio). Un elemento fijo no alarga la página ni da desplazamiento lateral. */
 .ambient {
-  position: absolute;
+  position: fixed;
   z-index: -1;
   width: 32rem;
   height: 32rem;

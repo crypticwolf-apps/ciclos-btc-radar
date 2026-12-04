@@ -3,6 +3,7 @@ import type { MarketData, ScoreBlock } from '@/types';
 import { CollapsibleCard, useTarjetasFijas } from '@/components/ui/Collapsible';
 import { FreshnessTag } from '@/components/ui/FreshnessTag';
 import { ScoreHistoryCard } from './ScoreHistoryCard';
+import { useScoreHistory } from '@/hooks/useScoreHistory';
 import { TermometroCard } from './TermometroCard';
 import { Columnas } from '@/components/layout/Columnas';
 import { riesgoDe, scoreColor } from '@/lib/score/opportunityScore';
@@ -28,6 +29,8 @@ export function SummarySection({ data }: { data: MarketData }) {
   const { opportunity } = data;
   const hayMotivos = opportunity.suben.length > 0 || opportunity.bajan.length > 0;
 
+  const historial = useScoreHistory().data?.data;
+  const sinHistorial = historial != null && !historial.configured;
   // La temperatura y la fase de ahora: el punto de hoy de su evolución.
   const actual = { opportunity: data.opportunity, fase: data.fase.id, precio: data.bitcoin.precio };
 
@@ -52,7 +55,8 @@ export function SummarySection({ data }: { data: MarketData }) {
           : []),
         { clave: 'desglose', nodo: <DesgloseCard data={data} /> },
         { clave: 'fase', nodo: <ScoreHistoryCard parte="fase" actual={actual} /> },
-        { clave: 'evolucion', nodo: <ScoreHistoryCard parte="temperatura" actual={actual} /> },
+        // Sin histórico guardado en el servidor (sin Redis), no sale.
+        ...(sinHistorial ? [] : [{ clave: 'evolucion', nodo: <ScoreHistoryCard parte="temperatura" actual={actual} /> }]),
       ]}
     />
   );
@@ -79,7 +83,7 @@ export function MotivosCard({ data, sentido }: { data: MarketData; sentido: 'red
 }
 
 /** Los bloques del cálculo, con su nota, su peso y los datos que usa cada uno. */
-export function DesgloseCard({ data, columnas }: { data: MarketData; columnas?: boolean }) {
+export function DesgloseCard({ data, columnas }: { data: MarketData; columnas?: 'dos' | 'ancho' }) {
   const { opportunity } = data;
   return (
     <CollapsibleCard
@@ -87,14 +91,18 @@ export function DesgloseCard({ data, columnas }: { data: MarketData; columnas?: 
       subtitle={`${opportunity.bloquesTotales} bloques con peso propio`}
       titleClassName="text-primary"
     >
-      {/* Con `columnas` (escritorio), los bloques en una rejilla de dos: cada
-          fila a la altura del más alto y, si sobra uno, a todo el ancho. Antes
-          iban en columnas de periódico y dejaban huecos al pie de alguna. */}
+      {/* Escritorio: en su columna, los bloques en una rejilla de dos (`dos`),
+          cada fila a la altura del más alto y, si sobra uno, a todo el ancho; a
+          todo el ancho de la zona (`ancho`), en filas que se reparten el ancho
+          sin dejar celdas vacías. Antes iban en columnas de periódico y dejaban
+          huecos al pie de alguna. */}
       <div
         className={
-          columnas
+          columnas === 'dos'
             ? 'grid grid-cols-2 gap-2 [&>*:last-child:nth-child(odd)]:col-span-2'
-            : 'space-y-2'
+            : columnas === 'ancho'
+              ? 'flex flex-wrap gap-2 [&>*]:min-w-0 [&>*]:flex-[1_1_17rem]'
+              : 'space-y-2'
         }
       >
         {/* Del bloque que más pesa al que menos (peso nominal); a igual peso, el orden del cálculo. */}

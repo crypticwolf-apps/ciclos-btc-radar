@@ -4,12 +4,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // cómo, no la red.
 const fetchJson = vi.fn();
 vi.mock('../http.js', () => ({ fetchJson: (...args: unknown[]) => fetchJson(...args) }));
+// Como la de verdad, las cargas simultáneas de una misma clave esperan a UNA.
+const enVuelo = new Map<string, Promise<unknown>>();
 vi.mock('../cache.js', () => ({
-  swr: async (_key: string, _ttl: unknown, load: () => Promise<unknown>) => ({
-    value: await load(),
-    status: 'live',
-    storedAt: Date.parse('2026-10-03T08:00:00Z'),
-  }),
+  swr: async (key: string, _ttl: unknown, load: () => Promise<unknown>) => {
+    let carga = enVuelo.get(key);
+    if (!carga) {
+      carga = load().finally(() => enVuelo.delete(key));
+      enVuelo.set(key, carga);
+    }
+    return { value: await carga, status: 'live', storedAt: Date.parse('2026-10-03T08:00:00Z') };
+  },
 }));
 const env: Record<string, string | undefined> = { FRED_API_KEY: 'clave' };
 vi.mock('../runtimeEnv.js', () => ({ readEnv: (k: string) => env[k] }));
@@ -248,10 +253,15 @@ describe('fuente oficial (BLS / BEA) con FRED de respaldo', () => {
     return { status: 'REQUEST_SUCCEEDED', Results: { series: [{ seriesID: serie, data: data.reverse() }] } };
   }
 
+  /** Respuesta del BLS para varias series a la vez, como la da su API. */
+  function lote(series: string[], valor: (i: number) => number) {
+    return { status: 'REQUEST_SUCCEEDED', Results: { series: series.flatMap((id) => bls(id, valor).Results.series) } };
+  }
+
   function respuesta(url: string, opts?: { body?: string }) {
     if (url.startsWith('https://api.bls.gov')) {
-      const serie = JSON.parse(opts!.body!).seriesid[0] as string;
-      return bls(serie, (i) => 300 * (1 + 0.003 * i));
+      const series = JSON.parse(opts!.body!).seriesid as string[];
+      return lote(series, (i) => 300 * (1 + 0.003 * i));
     }
     const id = new URL(url).searchParams.get('series_id')!;
     if (url.includes('/fred/series?')) return { seriess: [{ units: 'Millions of U.S. Dollars' }] };
@@ -291,14 +301,38 @@ describe('fuente oficial (BLS / BEA) con FRED de respaldo', () => {
   it('una cifra oficial absurda se descarta y se usa FRED', async () => {
     fetchJson.mockImplementation(async (url: string, opts?: { body?: string }) => {
       if (url.startsWith('https://api.bls.gov')) {
-        const serie = JSON.parse(opts!.body!).seriesid[0] as string;
+        const series = JSON.parse(opts!.body!).seriesid as string[];
         // Niveles que se disparan: una interanual de miles por ciento.
-        return bls(serie, (i) => (i > 30 ? 30_000 : 300));
+        return lote(series, (i) => (i > 30 ? 30_000 : 300));
       }
       return respuesta(url, opts);
     });
     const { data } = await getMacro();
     expect(data.series.find((s) => s.id === 'ipc-subyacente')!.source).toBe('FRED');
+  });
+
+  it('las cuatro series del BLS salen de UNA consulta', async () => {
+    fetchJson.mockImplementation(async (url: string, opts?: { body?: string }) => respuesta(url, opts));
+    const { data } = await getMacro();
+    const consultas = fetchJson.mock.calls.filter(([url]) => String(url).startsWith('https://api.bls.gov'));
+    expect(consultas).toHaveLength(1);
+    expect(JSON.parse((consultas[0]![1] as { body: string }).body).seriesid).toHaveLength(4);
+    for (const id of ['ipc-subyacente', 'ppi', 'nominas', 'salarios']) {
+      expect(data.series.find((s) => s.id === id)!.source).toBe('BLS');
+    }
+  });
+
+  it('si al lote le falta una serie, solo esa sale de FRED', async () => {
+    fetchJson.mockImplementation(async (url: string, opts?: { body?: string }) => {
+      if (url.startsWith('https://api.bls.gov')) {
+        const series = (JSON.parse(opts!.body!).seriesid as string[]).filter((id) => id !== 'WPSFD4');
+        return lote(series, (i) => 300 * (1 + 0.003 * i));
+      }
+      return respuesta(url, opts);
+    });
+    const { data } = await getMacro();
+    expect(data.series.find((s) => s.id === 'ppi')!.source).toBe('FRED');
+    expect(data.series.find((s) => s.id === 'salarios')!.source).toBe('BLS');
   });
 
   it('el histórico usa la misma cadena de fuentes', async () => {

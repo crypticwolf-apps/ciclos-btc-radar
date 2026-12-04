@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fechaBea, leerBea, leerBls } from './macroOficial.js';
+import { fechaBea, leerBea, leerBls, leerLoteBls } from './macroOficial.js';
 
 describe('lector del BLS', () => {
   it('se queda con los meses, ordenados, y descarta la media anual y los huecos', () => {
@@ -71,5 +71,29 @@ describe('lector del BEA', () => {
     expect(() => leerBea({ BEAAPI: { Error: { APIErrorDescription: 'Invalid API UserId' } } }, /x/, 'T1')).toThrow(/Invalid API UserId/);
     expect(() => leerBea({ BEAAPI: { Results: { Error: { APIErrorDescription: 'No data' } } } }, /x/, 'T1')).toThrow(/No data/);
     expect(() => leerBea({ BEAAPI: { Results: { Data: [] } } }, /x/, 'T1')).toThrow(/fila buscada/);
+  });
+});
+
+describe('lote del BLS', () => {
+  it('reparte cada serie y deja fuera la que viene sin datos', () => {
+    const raw = {
+      status: 'REQUEST_SUCCEEDED',
+      Results: {
+        series: [
+          { seriesID: 'A', data: [{ year: '2026', period: 'M02', value: '2' }, { year: '2026', period: 'M01', value: '1,000' }] },
+          { seriesID: 'B', data: [] },
+        ],
+      },
+    };
+    expect(leerLoteBls(raw, ['A', 'B', 'C'])).toEqual({
+      A: [
+        { date: '2026-01-01', value: 1000 },
+        { date: '2026-02-01', value: 2 },
+      ],
+    });
+  });
+
+  it('si el BLS rechaza la consulta, falla entera (y todas pasan a FRED)', () => {
+    expect(() => leerLoteBls({ status: 'REQUEST_NOT_PROCESSED', message: ['daily threshold'] }, ['A'])).toThrow(/daily threshold/);
   });
 });

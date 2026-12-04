@@ -3,7 +3,7 @@ import { fetchJson } from '../http.js';
 import { swr } from '../cache.js';
 import { metaFromCache, metaLocked, type ProviderResult } from '../respond.js';
 import { readEnv } from '../runtimeEnv.js';
-import { nombreFuente, oficialConfigurada, seriesOficial, type FuenteOficial } from './macroOficial.js';
+import { lotesBls, nombreFuente, oficialConfigurada, seriesOficial, type FuenteOficial } from './macroOficial.js';
 
 // =============================================================================
 // Proveedor: FRED (Federal Reserve Economic Data, Fed de San Luis). Requiere
@@ -762,6 +762,14 @@ async function desdeOficial(
 ): Promise<{ points: Obs[]; storedAt: number; status: string; source: MacroSource } | null> {
   if (!def.oficial || !oficialConfigurada(def.oficial)) return null;
   const fuente = def.oficial;
+  if (fuente.tipo === 'bls') {
+    // Todas las del BLS en una sola consulta (y una sola entrada de caché).
+    const ids = [...new Set(DEFS.flatMap((d) => (d.oficial?.tipo === 'bls' ? [d.oficial.serie] : [])))];
+    const lote = await swr(`oficial:bls:${anos}`, { ttlMs: TTL.mensual, staleMs: STALE_MS }, () => lotesBls(ids, anos));
+    const puntos = lote.value[fuente.serie];
+    if (!puntos) throw new Error(`BLS ${fuente.serie}: sin datos`);
+    return { points: cuerdo(def, def.build([puntos], [1])), storedAt: lote.storedAt, status: lote.status, source: 'BLS' };
+  }
   const r = await swr(`oficial:${def.id}:${anos}`, { ttlMs: TTL[def.frequency], staleMs: STALE_MS }, () =>
     seriesOficial(fuente, anos),
   );
