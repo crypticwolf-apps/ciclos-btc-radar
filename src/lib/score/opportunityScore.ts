@@ -227,7 +227,12 @@ function blockCiclo(s: ScoreSources): Draft {
   }
 
   if (s.price != null && s.cycleLow != null && s.cycleHigh != null && s.cycleHigh > s.cycleLow) {
-    const pos = ((s.price - s.cycleLow) / (s.cycleHigh - s.cycleLow)) * 100;
+    // El suelo y el techo salen de los cierres diarios hasta ayer: si el precio
+    // en vivo los rompe, hoy es el nuevo suelo (0 %) o el nuevo techo (100 %),
+    // no un «−1 %» fuera del rango.
+    const low = Math.min(s.cycleLow, s.price);
+    const high = Math.max(s.cycleHigh, s.price);
+    const pos = ((s.price - low) / (high - low)) * 100;
     parts.push({ value: clamp(100 - pos), label: 'Posición en el ciclo', detail: `${dec(pos, 0)}%` });
     inputs.push({ label: 'Posición en el rango del ciclo', value: `${dec(pos, 0)}%` });
   }
@@ -327,9 +332,12 @@ function blockSentimiento(s: ScoreSources): Draft {
   if (s.fearGreed != null) {
     // Índice invertido: 0 (miedo extremo) = 100 de oportunidad.
     parts.push({ value: 100 - clamp(s.fearGreed), label: 'Miedo y codicia', detail: String(s.fearGreed) });
+    // La etiqueta («Miedo extremo»), en la línea de nota: junto al número
+    // estrujaba el nombre del dato en tres líneas en el móvil.
     inputs.push({
       label: 'Fear & Greed',
-      value: `${s.fearGreed}${s.fearGreedLabel ? ` · ${s.fearGreedLabel}` : ''}`,
+      value: String(s.fearGreed),
+      ...(s.fearGreedLabel ? { nota: s.fearGreedLabel } : {}),
     });
   }
 
@@ -477,15 +485,21 @@ function blockRed(s: ScoreSources): Draft {
   const inputs: ScoreInput[] = [];
 
   if (s.nextDifficultyAdjustmentPct != null) {
-    // Una dificultad al alza indica mineros entrando: convicción en la red.
+    // Una dificultad a la baja es la capitulación de los mineros: los menos
+    // eficientes apagan máquinas porque el precio ya no les cubre el coste. Ha
+    // llegado cerca de los suelos (−15 % en dic. 2018, −16 % en mar. 2020, −7 %
+    // en dic. 2022), así que baja el riesgo: −10 % = 90. Al alza es lo normal en
+    // un mercado sano y solo resta un poco si sube muy deprisa: +10 % = 35.
+    // Antes puntuaba al revés y una capitulación salía como riesgo máximo.
+    const adj = s.nextDifficultyAdjustmentPct;
     parts.push({
-      value: scale(s.nextDifficultyAdjustmentPct, -8, 8),
+      value: adj <= 0 ? 50 + Math.min(-adj, 10) * 4 : 50 - Math.min(adj, 10) * 1.5,
       label: 'Próximo ajuste de dificultad',
-      detail: `${dec(s.nextDifficultyAdjustmentPct, 2)}%`,
+      detail: `${dec(adj, 2)}%`,
     });
     inputs.push({
       label: 'Próximo ajuste de dificultad',
-      value: `${s.nextDifficultyAdjustmentPct >= 0 ? '+' : ''}${dec(s.nextDifficultyAdjustmentPct, 2)}%`,
+      value: `${adj >= 0 ? '+' : ''}${dec(adj, 2)}%`,
     });
   }
 
@@ -508,10 +522,10 @@ function blockRed(s: ScoreSources): Draft {
     inputs,
     explain: (score) =>
       score >= 65
-        ? 'La red gana potencia de minado: la dificultad sube con fuerza.'
+        ? 'Los mineros capitulan: la dificultad baja porque los menos eficientes apagan máquinas, algo que históricamente ha llegado cerca de los suelos.'
         : score >= 40
-          ? 'La red funciona con normalidad.'
-          : 'La red pierde potencia de minado: la dificultad bajará.',
+          ? 'La red funciona con normalidad: la dificultad apenas cambia.'
+          : 'La dificultad sube muy deprisa: entra potencia de minado a un ritmo propio de tramos alcistas avanzados.',
   };
 }
 
@@ -634,12 +648,16 @@ export function computeOpportunityScore(rawSources: ScoreSources): OpportunitySc
     .map((b) => ({ b, impacto: (b.score! - 50) * (b.effectiveWeight / 100) }))
     .sort((x, y) => Math.abs(y.impacto) - Math.abs(x.impacto));
 
+  // Solo los bloques que se inclinan con claridad, los que se explican a favor
+  // (65 o más) o en contra (menos de 40): uno que se queda en la zona neutra
+  // salía en «Qué aumenta el riesgo» diciendo que todo «se mantiene sin grandes
+  // cambios».
   const suben = desviaciones
-    .filter((d) => d.impacto > 1)
+    .filter((d) => d.impacto > 1 && d.b.score! >= 65)
     .slice(0, 3)
     .map((d) => `${d.b.label}: ${d.b.explanation}`);
   const bajan = desviaciones
-    .filter((d) => d.impacto < -1)
+    .filter((d) => d.impacto < -1 && d.b.score! < 40)
     .slice(0, 3)
     .map((d) => `${d.b.label}: ${d.b.explanation}`);
 

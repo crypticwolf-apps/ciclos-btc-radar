@@ -147,7 +147,8 @@ describe('Score de oportunidad · explicabilidad', () => {
     const sentimiento = r.bloques.find((b) => b.id === 'sentimiento')!;
     expect(sentimiento.inputs).toContainEqual({
       label: 'Fear & Greed',
-      value: '8 · Miedo extremo',
+      value: '8',
+      nota: 'Miedo extremo',
     });
     expect(sentimiento.explanation.length).toBeGreaterThan(20);
     expect(sentimiento.score).toBeGreaterThan(85);
@@ -264,5 +265,30 @@ describe('Score de oportunidad · calibración (auditoría con la serie real 201
   it('sin cuantiles (respuesta antigua o fuente de respaldo) usa los umbrales fijos', () => {
     const r = computeOpportunityScore(con({ mvrv: 0.8 }));
     expect(nota(r, 'ciclo')).toBe(100);
+  });
+
+  it('la capitulación de los mineros (dificultad a la baja) resta riesgo, no lo suma', () => {
+    expect(nota(computeOpportunityScore(con({ nextDifficultyAdjustmentPct: -6.36 })), 'red')).toBeGreaterThan(65);
+    expect(nota(computeOpportunityScore(con({ nextDifficultyAdjustmentPct: 0 })), 'red')).toBe(50);
+    const subida = nota(computeOpportunityScore(con({ nextDifficultyAdjustmentPct: 8 })), 'red')!;
+    expect(subida).toBeLessThan(50);
+    expect(subida).toBeGreaterThanOrEqual(35);
+  });
+
+  it('un precio en vivo bajo el suelo del ciclo es el nuevo suelo (0 %), no −1 %', () => {
+    const r = computeOpportunityScore(con({ price: 41_000, cycleLow: 41_705, cycleHigh: 115_254 }));
+    const pos = r.bloques.find((b) => b.id === 'ciclo')!.inputs.find((i) => i.label === 'Posición en el rango del ciclo');
+    expect(pos!.value).toBe('0%');
+  });
+
+  it('los motivos solo nombran bloques que se inclinan con claridad', () => {
+    // Liquidez algo por debajo de 50 (zona neutra) y con mucho peso: resta más
+    // de un punto, pero su explicación es neutra y no sale como motivo.
+    const r = computeOpportunityScore(con({ stablecoinChange30dPct: 0.6, fearGreed: 50 }));
+    const liquidez = nota(r, 'liquidez')!;
+    expect(liquidez).toBeGreaterThanOrEqual(40);
+    expect(liquidez).toBeLessThan(48);
+    expect(r.bajan).toEqual([]);
+    expect(r.suben).toEqual([]);
   });
 });

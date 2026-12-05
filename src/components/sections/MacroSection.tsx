@@ -132,9 +132,11 @@ export function MacroSection({ data, parte }: SectionProps) {
       >
         <div data-crece className="h-64 sm:h-80">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chart.points} margin={{ top: 16, right: 16, left: 4, bottom: 40 }}>
+            <LineChart data={chart.points} margin={{ top: 16, right: 16, left: 4, bottom: 4 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--grid-line)" />
-              <XAxis dataKey="period" stroke="var(--text-muted)" tick={{ fill: 'var(--text-muted)', fontSize: 10 }} angle={-45} textAnchor="end" height={52} interval={1} />
+              {/* En horizontal y solo las fechas que caben: giradas y una de cada
+                  dos se pisaban en el móvil. */}
+              <XAxis dataKey="period" stroke="var(--text-muted)" tick={{ fill: 'var(--text-muted)', fontSize: 10 }} interval="preserveStartEnd" minTickGap={14} />
               <YAxis stroke="var(--text-muted)" tick={{ fill: 'var(--text-muted)', fontSize: 11 }} width={38} tickFormatter={(v) => `${formatNumberEs(v, 1)}%`} />
               <Tooltip content={<ChartTooltip titleKey="period" formatter={(v) => `${formatNumberEs(v, 2)}%`} />} />
               <ReferenceLine y={chart.reference} stroke="#f59e0b" strokeWidth={2} label={{ value: chart.referenceLabel, fill: '#f59e0b', fontSize: 11, position: 'insideBottomRight' }} />

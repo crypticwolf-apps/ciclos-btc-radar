@@ -6,6 +6,7 @@ import { FreshnessTag, freshnessFromStatus } from '@/components/ui/FreshnessTag'
 import { Skeleton } from '@/components/ui/LoadingSkeleton';
 import { cx, formatNumberEs, formatPercent, timeAgo } from '@/lib/format';
 import { CuadroNoDisponible } from '@/components/ui/CuadroNoDisponible';
+import { congestionDe } from '@/lib/red';
 
 // =============================================================================
 // «Red Bitcoin»: estado real de la cadena en una tarjeta compacta.
@@ -42,14 +43,7 @@ export function NetworkCard() {
   }
 
   const { fees, mempool, strength, latestBlock } = data;
-  const congestion =
-    mempool == null
-      ? null
-      : mempool.blocksToClear <= 3
-        ? { label: 'Despejada', tone: 'text-bull' }
-        : mempool.blocksToClear <= 20
-          ? { label: 'Con cola', tone: 'text-btc' }
-          : { label: 'Congestionada', tone: 'text-bear' };
+  const congestion = congestionDe(mempool?.blocksToClear ?? null, fees?.fastestFee ?? null);
 
   return (
     <CollapsibleCard

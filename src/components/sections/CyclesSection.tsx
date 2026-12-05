@@ -64,15 +64,24 @@ export function GraficoCiclosCard({ data }: { data: MarketData }) {
   }, [puntos]);
   const marca = (value: number) =>
     formatDirect(value, { compact: true, maximumFractionDigits: value > 0 && value < 1 ? 2 : 0 });
-  // Un año con pico y suelo («jun 2011», «nov 2011»): en el eje, el año una sola
-  // vez; el mes sale al pasar por el punto.
+  // En el eje, solo el año de cada punto («2011 Pico» → «2011») y una sola vez
+  // si un año tiene pico y suelo; el detalle sale al pasar por el punto. Antes
+  // el eje llevaba la etiqueta entera y, por no caber, solo enseñaba cuatro.
+  // En un gráfico estrecho (el móvil), el año corto («’17») y «Hoy»: con el
+  // año entero, diez etiquetas no caben en 300 px y se pisaban.
+  const [estrecho, setEstrecho] = useState(false);
   const etiquetaEje = useMemo(() => {
-    const anio = (y: string) => /\d{4}$/.exec(y)?.[0] ?? y;
+    const anio = (y: string) => /\d{4}/.exec(y)?.[0] ?? y;
     const segundos = new Set(
       puntos.filter((p, i) => i > 0 && anio(p.year) === anio(puntos[i - 1]!.year)).map((p) => p.year),
     );
-    return (y: string) => (segundos.has(y) ? '' : anio(y));
-  }, [puntos]);
+    return (y: string) => {
+      if (segundos.has(y)) return '';
+      const a = anio(y);
+      if (!estrecho) return a;
+      return /^\d{4}$/.test(a) ? `’${a.slice(2)}` : a === 'Actual' ? 'Hoy' : a;
+    };
+  }, [puntos, estrecho]);
 
   return (
     <ChartCard
@@ -89,8 +98,8 @@ export function GraficoCiclosCard({ data }: { data: MarketData }) {
       }
     >
       <div data-crece className="h-64 min-w-0 sm:h-80">
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={puntos} margin={{ top: 12, right: 4, left: 0, bottom: 2 }}>
+        <ResponsiveContainer width="100%" height="100%" onResize={(ancho) => setEstrecho(ancho < 480)}>
+          <AreaChart data={puntos} margin={{ top: 12, right: 8, left: 0, bottom: 2 }}>
             <defs>
               <linearGradient id="cycleGrad" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.55} />
@@ -98,8 +107,9 @@ export function GraficoCiclosCard({ data }: { data: MarketData }) {
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--grid-line)" />
-            <XAxis dataKey="year" stroke="var(--text-muted)" tick={{ fill: 'var(--text-muted)', fontSize: 10 }} minTickGap={26} tickFormatter={etiquetaEje} />
-            <YAxis stroke="var(--text-muted)" tick={{ fill: 'var(--text-muted)', fontSize: 10 }} scale={log ? 'log' : 'linear'} domain={log ? [decadas?.[0] ?? 0.1, (max: number) => max * 1.6] : [0, (max: number) => Math.ceil(max * 1.1)]} ticks={log ? decadas : undefined} tickFormatter={(value) => marca(Number(value))} width={66} />
+            {/* `padding`: el punto de hoy (el último) salía cortado contra el borde. */}
+            <XAxis dataKey="year" stroke="var(--text-muted)" tick={{ fill: 'var(--text-muted)', fontSize: 10 }} interval={0} padding={{ left: 8, right: 14 }} tickFormatter={etiquetaEje} />
+            <YAxis stroke="var(--text-muted)" tick={{ fill: 'var(--text-muted)', fontSize: 10 }} scale={log ? 'log' : 'linear'} domain={log ? [decadas?.[0] ?? 0.1, (max: number) => max * 1.6] : [0, (max: number) => Math.ceil(max * 1.1)]} ticks={log ? decadas : undefined} tickFormatter={(value) => marca(Number(value))} width={60} />
             <Tooltip content={<ChartTooltip titleKey="year" renderBody={(point) => (
               <div>
                 <p className="font-mono text-base font-bold text-primary">{formatDirect(Number(point.price))}</p>
@@ -197,11 +207,17 @@ function mesAprox(iso: string): string {
  * fecha— queda «por determinar», nunca relleno con una proyección.
  */
 function fila(h: Halving, precioHoy: number, formatFromUsd: (v: number) => string) {
+  // El suelo del ciclo en curso sale de los cierres hasta ayer: si el precio de
+  // hoy lo perfora, el suelo provisional es hoy (y no «−1 % sobre el suelo»).
+  const sueloHoy = h.halvingEstimado && h.sueloCiclo != null && precioHoy > 0 && precioHoy < h.sueloCiclo;
+  const sueloCiclo = sueloHoy ? precioHoy : h.sueloCiclo;
   const suelo: CeldaDato = {
-    valor: h.sueloCiclo == null ? '—' : formatFromUsd(h.sueloCiclo),
-    nota: h.sueloFecha
-      ? `${formatDateEs(h.sueloFecha)}${h.halvingEstimado ? ' · provisional' : ''}`
-      : null,
+    valor: sueloCiclo == null ? '—' : formatFromUsd(sueloCiclo),
+    nota: sueloHoy
+      ? 'hoy · provisional'
+      : h.sueloFecha
+        ? `${formatDateEs(h.sueloFecha)}${h.halvingEstimado ? ' · provisional' : ''}`
+        : null,
   };
 
   if (!h.halvingEstimado) {
@@ -223,8 +239,8 @@ function fila(h: Halving, precioHoy: number, formatFromUsd: (v: number) => strin
   }
 
   const desdeSuelo =
-    h.sueloCiclo != null && h.sueloCiclo > 0
-      ? Math.round(((precioHoy - h.sueloCiclo) / h.sueloCiclo) * 100)
+    sueloCiclo != null && sueloCiclo > 0
+      ? Math.round(((precioHoy - sueloCiclo) / sueloCiclo) * 100)
       : null;
   return {
     suelo,

@@ -225,6 +225,20 @@ export function determinePhase(m: AltseasonMetrics, score: number): PhaseId {
     return 'enfriamiento';
   }
 
+  // Caída generalizada: muchas altcoins «superan» a BTC, pero casi ninguna sube
+  // y casi todas están bajo su media de 50 días. Caen menos que Bitcoin, nada
+  // más: llamarlo altseason (como pasó en diciembre de 2026, con un 6 % de
+  // altcoins en positivo a 90 días) contradecía todo lo demás.
+  if (
+    out != null &&
+    out >= THRESHOLDS.outperformModerate &&
+    m.positive90dPct != null &&
+    m.positive90dPct < THRESHOLDS.positiveWeak &&
+    (breadth ?? 0) < THRESHOLDS.breadthWeak
+  ) {
+    return 'caida-general';
+  }
+
   if (out != null && out >= THRESHOLDS.outperformStrong && domDown) return 'altseason-amplia';
   if (out != null && out >= THRESHOLDS.outperformModerate && !domUp) return 'expansion-grandes';
   if (ethUp && !domUp) return 'rotacion-eth';
@@ -304,8 +318,19 @@ function buildSignals(m: AltseasonMetrics): {
 
   if (m.exBtcVsBtc30d != null && m.exBtcVsBtc30d > 2) {
     forS.push({
-      text: 'La capitalización sin Bitcoin crece más rápido que el propio Bitcoin.',
+      // Si las dos caen, «crece más rápido» no es verdad: cae menos.
+      text:
+        m.exBtcChange30d != null && m.exBtcChange30d < 0
+          ? 'La capitalización sin Bitcoin cae menos que el propio Bitcoin.'
+          : 'La capitalización sin Bitcoin crece más rápido que el propio Bitcoin.',
       evidence: `+${dec(m.exBtcVsBtc30d, 1)} pp en 30 días`,
+    });
+  }
+
+  if (m.positive90dPct != null && m.positive90dPct < THRESHOLDS.positiveWeak) {
+    against.push({
+      text: 'Casi todas las altcoins caen en términos absolutos: superar a Bitcoin es solo caer menos.',
+      evidence: `solo ${dec(m.positive90dPct, 0)}% en positivo a 90 días`,
     });
   }
 

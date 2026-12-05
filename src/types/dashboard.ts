@@ -67,4 +67,6 @@ export interface DerivativesData {
   longAccountPct: number | null;
   takerBuySellRatio: number | null;
   source: string;
+  /** Últimas liquidaciones de OKX (respaldo del canal en directo); `null` si no respondió. */
+  liquidaciones?: { side: 'BUY' | 'SELL'; price: number; valueUsd: number; at: number }[] | null;
 }

@@ -226,6 +226,14 @@ describe('Altseason · clasificación y fases', () => {
     expect(determinePhase(con({ ...base, avgAltVolatility: 150 }), 80)).toBe('euforia');
   });
 
+  it('si casi todo cae, superar a BTC es caer menos: caída generalizada, no altseason', () => {
+    // Diciembre de 2026: el 65 % «supera» a BTC, pero solo el 6 % sube a 90 días.
+    const caida = { outperform90Pct: 64.6, dominanceChange30d: -7, positive90dPct: 6, aboveSma50Pct: 5 };
+    expect(determinePhase(con(caida), 55)).toBe('caida-general');
+    // Con las altcoins subiendo de verdad, sí es altseason.
+    expect(determinePhase(con({ ...caida, positive90dPct: 60, aboveSma50Pct: 60 }), 75)).toBe('altseason-amplia');
+  });
+
   it('detecta enfriamiento cuando la amplitud cae y BTC recupera', () => {
     expect(
       determinePhase(

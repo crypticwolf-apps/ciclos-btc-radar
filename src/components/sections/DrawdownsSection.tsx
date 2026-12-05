@@ -1,21 +1,11 @@
-import {
-  Bar,
-  CartesianGrid,
-  ComposedChart,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, XAxis, YAxis, type LabelProps } from 'recharts';
 import type { MarketData } from '@/types';
-import { formatNumberEs, formatPercent } from '@/lib/format';
+import { cx, formatGainPct, formatPercent } from '@/lib/format';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { ChartCard } from '@/components/ui/Card';
 import { MetricCard } from '@/components/ui/MetricCard';
-import { ChartTooltip } from '@/components/charts/ChartTooltip';
 import { TrendingDown, Clock, ArrowUp } from 'lucide-react';
-import { fechaEs, numeroEs } from '@/lib/intl';
+import { fechaEs } from '@/lib/intl';
 
 interface SectionProps {
   data: MarketData;
@@ -39,7 +29,7 @@ export function DrawdownsSection({ data }: SectionProps) {
     <ChartCard
       title="Caídas y recuperaciones"
       subtitle="Cuánto ha caído Bitcoin en cada ciclo y qué vino después"
-      info="En rojo, la caída desde el máximo de cada ciclo. En verde, el rally posterior hasta el siguiente pico. La barra «Actual» es una caída todavía abierta: no tiene rally que contar."
+      info="Abajo, en rojo, la caída desde el máximo de cada ciclo. Arriba, en verde, el rally posterior hasta el siguiente pico, en escala logarítmica: del +692 % al +53.814 % hay un salto tan grande que en escala normal los rallies recientes parecerían cero. «Actual» es una caída todavía abierta: no tiene rally que contar."
     >
       <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
         <MetricCard
@@ -84,33 +74,7 @@ export function DrawdownsSection({ data }: SectionProps) {
           El histórico de caídas no está disponible: la serie diaria de precios no ha llegado.
         </p>
       ) : (
-      <div data-crece className="mt-4 h-64 sm:h-80">
-        <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={data.drawdowns} margin={{ top: 16, right: 48, left: 4, bottom: 8 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--grid-line)" />
-            <XAxis dataKey="period" stroke="var(--text-muted)" tick={{ fill: 'var(--text-muted)', fontSize: 12 }} />
-            <YAxis
-              yAxisId="left"
-              stroke="#ef4444"
-              tick={{ fill: '#ef4444', fontSize: 11 }}
-              tickFormatter={(v) => `${formatNumberEs(v, 1)}%`}
-              width={44}
-            />
-            <YAxis
-              yAxisId="right"
-              orientation="right"
-              stroke="#22c55e"
-              tick={{ fill: '#22c55e', fontSize: 11 }}
-              tickFormatter={(v) => (v ? `${formatNumberEs(v, 1)}%` : '')}
-              width={52}
-            />
-            <Tooltip content={<ChartTooltip formatter={(v) => `${formatNumberEs(v, 1)}%`} />} />
-            <Legend formatter={(v) => <span className="text-muted text-sm">{v}</span>} />
-            <Bar yAxisId="left" dataKey="drawdown" name="Caída desde ATH" fill="#ef4444" radius={[4, 4, 0, 0]} />
-            <Bar yAxisId="right" dataKey="recovery" name="Rally posterior" fill="#22c55e" radius={[4, 4, 0, 0]} />
-          </ComposedChart>
-        </ResponsiveContainer>
-      </div>
+        <CaidasYRallies filas={data.drawdowns} />
       )}
 
       {cerradas.length > 0 && (
@@ -122,12 +86,119 @@ export function DrawdownsSection({ data }: SectionProps) {
           />
           <MetricCard
             label="Rally más flojo"
-            value={rallyMinimo == null ? '—' : `+${numeroEs().format(Math.round(rallyMinimo))}%`}
+            value={rallyMinimo == null ? '—' : formatGainPct(rallyMinimo)}
             sub="El menor de los rebotes medidos"
             tone="bull"
           />
         </div>
       )}
     </ChartCard>
+  );
+}
+
+const MARGEN = { top: 0, right: 6, left: 6, bottom: 0 };
+// Con separador de miles siempre (+2.021 %, como el resto de la app).
+const pct = (v: number) => formatGainPct(v);
+
+/**
+ * La cifra de cada caída, bajo el extremo visible de su barra. Con la posición
+ * de serie («bottom») Recharts la dejaba fuera del gráfico en este eje al revés.
+ */
+function EtiquetaCaida(props: LabelProps) {
+  const { x, y, width, height, value } = props;
+  if (typeof value !== 'number') return null;
+  const [cx0, y0, w, h] = [Number(x), Number(y), Number(width), Number(height)];
+  if (![cx0, y0, w, h].every(Number.isFinite)) return null;
+  const abajo = Math.max(y0, y0 + h);
+  return (
+    <text x={cx0 + w / 2} y={abajo + 12} textAnchor="middle" fill="var(--text-secondary)" fontSize={10} fontWeight={700}>
+      {pct(value)}
+    </text>
+  );
+}
+
+/**
+ * Cada ciclo en su columna: la caída hacia abajo, desde 0 %, y el rally
+ * posterior hacia arriba. El rally va en escala logarítmica (el logaritmo de
+ * cuántas veces se multiplicó el precio) y cada barra lleva su cifra real: en
+ * escala normal el +53.814 % de 2011 dejaba los rallies recientes en cero, y
+ * el eje de las caídas, sin anclar a 0, empezaba en −64 % y escondía la actual.
+ */
+function CaidasYRallies({ filas }: { filas: MarketData['drawdowns'] }) {
+  const datos = filas.map((d) => ({
+    ...d,
+    // En positivo y con el eje al revés: la barra cuelga de 0 % hacia abajo y
+    // su cifra va debajo (con valores negativos Recharts no la dibujaba).
+    caida: Math.abs(d.drawdown),
+    // ×539 → 2,73; sin rally (o un rally negativo, que no existe), nada.
+    alto: d.recovery != null && d.recovery > 0 ? Math.log10(1 + d.recovery / 100) : null,
+  }));
+  const maxAlto = Math.max(...datos.map((d) => d.alto ?? 0), 1);
+
+  return (
+    <div data-crece className="mt-4 flex h-72 flex-col sm:h-80">
+      <p className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-bull">
+        <span className="h-2 w-2 rounded-sm bg-bull" aria-hidden="true" />
+        Rally hasta el siguiente máximo
+        <span className="font-normal text-muted">· escala logarítmica</span>
+      </p>
+      <div className="min-h-0 flex-1">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={datos} margin={{ ...MARGEN, top: 18 }} barCategoryGap="22%">
+            <XAxis dataKey="period" hide />
+            <YAxis hide domain={[0, maxAlto]} />
+            <Bar dataKey="alto" name="Rally posterior" fill="#22c55e" radius={[4, 4, 0, 0]} isAnimationActive={false}>
+              <LabelList
+                dataKey="recovery"
+                position="top"
+                formatter={(v: unknown) => (typeof v === 'number' && v > 0 ? pct(v) : '')}
+                fill="var(--text-secondary)"
+                fontSize={10}
+                fontWeight={700}
+              />
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+
+      {/* Los ciclos, entre las dos mitades: la misma rejilla que las barras. */}
+      <div
+        className="grid border-y border-white/10 py-1"
+        style={{ gridTemplateColumns: `repeat(${datos.length}, minmax(0, 1fr))`, paddingInline: MARGEN.left }}
+      >
+        {datos.map((d) => (
+          <span
+            key={d.period}
+            className={cx(
+              'truncate text-center text-[10px] font-semibold sm:text-[11px]',
+              d.current ? 'text-btc' : 'text-secondary',
+            )}
+          >
+            {d.period}
+          </span>
+        ))}
+      </div>
+
+      <div className="min-h-0 flex-1">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={datos} margin={{ ...MARGEN, bottom: 18 }} barCategoryGap="22%">
+            <XAxis dataKey="period" hide />
+            <YAxis hide reversed domain={[0, 100]} />
+            <Bar dataKey="caida" name="Caída desde el máximo" radius={[0, 0, 4, 4]} isAnimationActive={false}>
+              {datos.map((d) => (
+                // La caída abierta, más clara: aún puede ir a más.
+                <Cell key={d.period} fill="#ef4444" fillOpacity={d.current ? 0.6 : 1} />
+              ))}
+              <LabelList dataKey="drawdown" content={EtiquetaCaida} />
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <p className="flex items-center gap-1.5 text-[11px] font-semibold text-red-700 dark:text-bear">
+        <span className="h-2 w-2 rounded-sm bg-bear" aria-hidden="true" />
+        Caída desde el máximo
+        <span className="font-normal text-muted">· desde 0 %</span>
+      </p>
+    </div>
   );
 }

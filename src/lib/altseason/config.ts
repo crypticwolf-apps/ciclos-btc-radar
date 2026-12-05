@@ -154,7 +154,8 @@ export type PhaseId =
   | 'expansion-grandes'
   | 'altseason-amplia'
   | 'euforia'
-  | 'enfriamiento';
+  | 'enfriamiento'
+  | 'caida-general';
 
 export interface PhaseConfig {
   id: PhaseId;
@@ -207,6 +208,14 @@ export const PHASES: Record<PhaseId, PhaseConfig> = {
     next: 'No hay fase superior: desde aquí el ciclo suele enfriarse.',
     back: 'Que caiga la amplitud y aumenten las caídas desde máximos.',
   },
+  'caida-general': {
+    id: 'caida-general',
+    label: 'Caída generalizada',
+    description:
+      'Casi todo el mercado cae. Que muchas altcoins superen a Bitcoin solo significa que caen menos que él: no es una rotación de capital hacia las altcoins.',
+    next: 'Que las altcoins vuelvan a subir en términos absolutos y recuperen su media de 50 días.',
+    back: 'Que las caídas se extiendan también a las que hoy aguantan mejor y Bitcoin recupere dominancia.',
+  },
   enfriamiento: {
     id: 'enfriamiento',
     label: 'Distribución o enfriamiento',
@@ -230,6 +239,11 @@ export const THRESHOLDS = {
   /** % de altcoins sobre su media de 50 d que indica amplitud sana. */
   breadthHealthy: 55,
   breadthWeak: 30,
+  /**
+   * % de altcoins en positivo a 90 días por debajo del cual el mercado está en
+   * caída generalizada: superar a BTC entonces es solo caer menos.
+   */
+  positiveWeak: 25,
   /** Volatilidad anualizada media (%) a partir de la cual hay riesgo extremo. */
   volatilityExtreme: 120,
   /** Cuota del rendimiento total que acaparan las 5 mejores para hablar de concentración. */

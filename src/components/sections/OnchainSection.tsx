@@ -316,7 +316,9 @@ export function OnchainSection({ parte }: { parte?: 'valoracion' | 'actividad' |
         info="Métricas reales de la cadena de Bitcoin (Coin Metrics Community). Reflejan seguridad, uso y actividad. Se publican una vez al día."
         badge={<FreshnessBadge meta={activityMeta} daily />}
       >
-        <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
+        {/* Con un número impar de datos, el último ocupa la fila entera en vez
+            de dejar una celda vacía a su lado (en escritorio van de tres en tres). */}
+        <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3 max-lg:[&>*:last-child:nth-child(odd)]:col-span-2">
           {metrics.map((m) => (
             <MetricTile key={m.id} m={m} />
           ))}

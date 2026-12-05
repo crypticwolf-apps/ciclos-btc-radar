@@ -34,6 +34,21 @@ export interface DerivativesData {
   takerBuySellRatio: number | null;
   /** Proveedor que sirvió los datos, para poder atribuirlo. */
   source: string;
+  /**
+   * Últimas liquidaciones del perpetuo BTC-USDT de OKX, de la más reciente a
+   * la más antigua. Respaldo del canal en directo de Binance, que no abre
+   * desde algunos países y redes. `null` si OKX no respondió.
+   */
+  liquidaciones?: LiquidacionReciente[] | null;
+}
+
+export interface LiquidacionReciente {
+  /** 'SELL' liquida posiciones LARGAS; 'BUY' liquida CORTAS (como Binance). */
+  side: 'BUY' | 'SELL';
+  /** Precio de quiebra de la posición. */
+  price: number;
+  valueUsd: number;
+  at: number;
 }
 
 const EMPTY: Omit<DerivativesData, 'source'> = {
@@ -227,7 +242,60 @@ async function fromBybit(): Promise<DerivativesData> {
 
 const CHAIN: readonly (() => Promise<DerivativesData>)[] = [fromBinance, fromOkx, fromBybit];
 
+// --- Liquidaciones recientes (OKX) -------------------------------------------
+
+/** Valor de un contrato del perpetuo BTC-USDT-SWAP de OKX: 0,01 BTC. */
+const BTC_POR_CONTRATO_OKX = 0.01;
+
+interface OkxLiquidacion {
+  instId?: string;
+  details?: { side?: string; posSide?: string; sz?: string; bkPx?: string; ts?: string }[];
+}
+
+/**
+ * Lee el listado público de liquidaciones de OKX. El tamaño llega en
+ * contratos (0,01 BTC cada uno) y la posición liquidada, en `posSide`; en
+ * modo de una sola dirección («net») lo dice el lado de la orden: una venta
+ * forzada cierra un largo.
+ */
+export function leerLiquidacionesOkx(json: { code?: string; data?: OkxLiquidacion[] }): LiquidacionReciente[] {
+  if (json.code !== '0' || !Array.isArray(json.data)) return [];
+  const out: LiquidacionReciente[] = [];
+  for (const grupo of json.data) {
+    if (grupo.instId && grupo.instId !== 'BTC-USDT-SWAP') continue;
+    for (const d of grupo.details ?? []) {
+      const contratos = num(d.sz);
+      const price = num(d.bkPx);
+      const at = num(d.ts);
+      if (contratos == null || price == null || at == null || contratos <= 0 || price <= 0) continue;
+      const largo = d.posSide === 'long' || (d.posSide !== 'short' && d.side === 'sell');
+      const valueUsd = contratos * BTC_POR_CONTRATO_OKX * price;
+      // Una orden de más de mil millones no es una liquidación: es un dato mal leído.
+      if (!(valueUsd > 0 && valueUsd < 1e9)) continue;
+      out.push({ side: largo ? 'SELL' : 'BUY', price, valueUsd: Math.round(valueUsd), at });
+    }
+  }
+  return out.sort((a, b) => b.at - a.at).slice(0, 20);
+}
+
+async function liquidacionesOkx(): Promise<LiquidacionReciente[] | null> {
+  try {
+    const r = await swr('liqs:okx:v1', { ttlMs: 60_000, staleMs: 30 * 60_000 }, async () =>
+      leerLiquidacionesOkx(
+        await fetchJson<{ code?: string; data?: OkxLiquidacion[] }>(
+          'https://www.okx.com/api/v5/public/liquidation-orders?instType=SWAP&instFamily=BTC-USDT&state=filled&limit=100',
+          { provider: 'okx:liquidaciones', timeoutMs: 5000, retries: 0 },
+        ),
+      ),
+    );
+    return r.value;
+  } catch {
+    return null;
+  }
+}
+
 export async function getDerivatives(): Promise<ProviderResult<DerivativesData>> {
+  const liquidaciones = liquidacionesOkx();
   const r = await swr('derivs:v2', { ttlMs: 60_000, staleMs: 30 * 60_000 }, async () => {
     const errors: string[] = [];
     for (const attempt of CHAIN) {
@@ -240,8 +308,14 @@ export async function getDerivatives(): Promise<ProviderResult<DerivativesData>>
     throw new Error(`Ningún proveedor de derivados respondió (${errors.join(' · ')})`);
   });
 
+  // Las liquidaciones no retrasan el resto: el panel da 6 s a cada fuente y,
+  // si OKX tarda, esta vez van sin ellas (la consulta sigue y llena la caché).
+  const liqs = await Promise.race([
+    liquidaciones,
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
+  ]);
   return {
-    data: r.value,
+    data: { ...r.value, liquidaciones: liqs },
     meta: metaFromCache(`derivados:${r.value.source}`, r.status, r.storedAt),
   };
 }

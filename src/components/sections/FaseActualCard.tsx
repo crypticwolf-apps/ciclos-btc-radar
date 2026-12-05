@@ -16,7 +16,10 @@ export function FaseActualCard({ fase }: { fase: CyclePhase }) {
       titleClassName="text-primary"
       title="Fase actual"
       subtitle="Señales, oportunidades y riesgos de esta fase"
+      // La etiqueta, solo plegada: abierta, la rueda ya dice la fase (antes salía
+      // tres veces seguidas: etiqueta, rótulo del aro y centro).
       badge={<CyclePhaseBadge fase={fase} />}
+      badgeSoloCerrada
     >
       {/* En escritorio, si hay que alargar el cuadro para cuadrar la columna,
           crece este hueco y la rueda queda centrada en él (layout/Columnas). */}

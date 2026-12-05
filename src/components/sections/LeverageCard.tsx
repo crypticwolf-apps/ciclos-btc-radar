@@ -80,8 +80,12 @@ function readLeverage(
 /** `vivo`: escucha las liquidaciones en vivo (en escritorio, solo mientras se ve). */
 export function LeverageCard({ data, vivo = true }: { data: MarketData; vivo?: boolean }) {
   const { formatCompactFromUsd, formatFromUsd } = useCurrency();
-  const liq = useLiveLiquidations(vivo);
+  const enVivo = useLiveLiquidations(vivo);
   const d = data.derivatives;
+  // Mientras el canal en directo de Binance no trae ninguna (porque no abre
+  // desde algunos países y redes, o porque aún no ha pasado nada), las últimas
+  // de OKX que manda el servidor cada minuto.
+  const liq = useMemo(() => conRespaldo(enVivo, d?.liquidaciones ?? null), [enVivo, d?.liquidaciones]);
 
   // El funding se publica por periodo de 8 h; se muestra en % para que se lea.
   const fundingPct8h = d?.fundingRate != null ? d.fundingRate * 100 : null;
@@ -194,7 +198,7 @@ export function LeverageCard({ data, vivo = true }: { data: MarketData; vivo?: b
               hint={d.indexPrice != null ? `índice ${formatFromUsd(d.indexPrice)}` : undefined}
             />
             <Metric
-              label="Liquidado (sesión)"
+              label={liq.respaldo ? 'Liquidado (recientes)' : 'Liquidado (sesión)'}
               value={
                 liq.liquidations.length > 0
                   ? formatCompactFromUsd(liq.liquidatedLongsUsd + liq.liquidatedShortsUsd)
@@ -216,7 +220,39 @@ export function LeverageCard({ data, vivo = true }: { data: MarketData; vivo?: b
   );
 }
 
-function Liquidations({ liq }: { liq: ReturnType<typeof useLiveLiquidations> }) {
+type Liquidaciones = ReturnType<typeof useLiveLiquidations> & { respaldo: boolean };
+
+/** Las del canal en directo si ya ha llegado alguna; si no, las recientes de OKX. */
+function conRespaldo(
+  enVivo: ReturnType<typeof useLiveLiquidations>,
+  okx: NonNullable<MarketData['derivatives']>['liquidaciones'] | null,
+): Liquidaciones {
+  if (enVivo.liquidations.length > 0 || !okx || okx.length === 0) return { ...enVivo, respaldo: false };
+  const liquidations = okx.map((l) => ({
+    id: `okx-${l.at}-${l.price}-${l.valueUsd}`,
+    side: l.side,
+    price: l.price,
+    quantity: l.price > 0 ? l.valueUsd / l.price : 0,
+    valueUsd: l.valueUsd,
+    at: l.at,
+  }));
+  let largos = 0;
+  let cortos = 0;
+  for (const l of liquidations) {
+    if (l.side === 'SELL') largos += l.valueUsd;
+    else cortos += l.valueUsd;
+  }
+  return {
+    ...enVivo,
+    liquidations,
+    liquidatedLongsUsd: largos,
+    liquidatedShortsUsd: cortos,
+    at: liquidations[0]?.at ?? null,
+    respaldo: true,
+  };
+}
+
+function Liquidations({ liq }: { liq: Liquidaciones }) {
   const { formatCompactFromUsd } = useCurrency();
 
   return (
@@ -224,9 +260,11 @@ function Liquidations({ liq }: { liq: ReturnType<typeof useLiveLiquidations> }) 
       <div className="mb-2 flex items-center justify-between gap-2">
         <SubTitulo className="flex items-center gap-1.5 text-sm font-bold text-secondary">
           <Flame size={15} aria-hidden="true" /> Liquidaciones recientes
-          <InfoTooltip text="Posiciones cerradas a la fuerza por el exchange al agotarse su garantía. Llegan en directo por WebSocket, según ocurren. Que no aparezca ninguna significa mercado tranquilo, no un fallo." />
+          <InfoTooltip text="Posiciones cerradas a la fuerza por el exchange al agotarse su garantía. Llegan en directo desde Binance, según ocurren. Si ese canal no abre (en algunos países y redes no lo hace) o aún no ha llegado ninguna, salen las últimas del perpetuo BTC-USDT de OKX, que se actualizan cada minuto." />
         </SubTitulo>
-        {liq.waiting ? (
+        {liq.respaldo ? (
+          <FreshnessTag freshness="actualizado" at={liq.at} source="OKX · últimas liquidaciones" />
+        ) : liq.waiting ? (
           <span className="text-xs text-muted">Escuchando…</span>
         ) : liq.isLive ? (
           <FreshnessTag freshness="vivo" source="Binance · stream de liquidaciones" />

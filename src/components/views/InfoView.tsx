@@ -103,7 +103,7 @@ const GLOSSARY: { term: string; definition: string }[] = [
   {
     term: 'Mempool',
     definition:
-      'Transacciones esperando confirmación. Cuanto más llena, más caro entrar en el próximo bloque.',
+      'Transacciones esperando confirmación. La congestión la marca la comisión para entrar en el próximo bloque: una cola larga a 1 sat/vB no es congestión.',
   },
   {
     term: 'Hashrate y dificultad',
@@ -146,7 +146,7 @@ const SOURCES: { block: string; detail: string }[] = [
   {
     block: 'Derivados y liquidaciones',
     detail:
-      'Futuros perpetuos BTCUSDT: funding, interés abierto y ratios cada 60 s. Binance, con respaldo en OKX y Bybit; los ratios de posiciones los publica el exchange cada hora. El stream de liquidaciones va por WebSocket desde el navegador.',
+      'Futuros perpetuos BTCUSDT: funding, interés abierto y ratios cada 60 s. Binance, con respaldo en OKX y Bybit; los ratios de posiciones los publica el exchange cada hora. Las liquidaciones llegan en directo desde Binance por WebSocket; si ese canal no abre, salen las últimas de OKX, cada minuto.',
   },
   {
     block: 'Indicadores técnicos y ciclo on-chain',
@@ -546,6 +546,14 @@ export function InfoView() {
               tras los últimos halvings; la volatilidad, que en los techos recientes estaba baja y en
               los suelos disparada, al revés de lo que se le pedía; y la congestión de la red, que no
               dice nada del precio.
+            </p>
+            <p>
+              En la red vota el próximo ajuste de dificultad, y una bajada cuenta a favor: es la{' '}
+              <strong className="text-primary">capitulación de los mineros</strong>, que apagan
+              máquinas cuando el precio ya no les cubre el coste, y ha llegado cerca de los suelos
+              (−15 % en diciembre de 2018, −16 % en marzo de 2020). Una subida muy rápida resta un
+              poco. En «Qué reduce el riesgo» y «Qué lo aumenta» solo salen los bloques que se
+              inclinan con claridad hacia un lado.
             </p>
             <p>
               Si una fuente no responde, su bloque queda{' '}

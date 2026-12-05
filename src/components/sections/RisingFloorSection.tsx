@@ -9,7 +9,7 @@ import {
   YAxis,
 } from 'recharts';
 import type { MarketData } from '@/types';
-import { formatCompact } from '@/lib/format';
+import { formatGainPct } from '@/lib/format';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { ChartCard } from '@/components/ui/Card';
 import { MetricCard } from '@/components/ui/MetricCard';
@@ -59,7 +59,7 @@ export function RisingFloorSection({ data }: SectionProps) {
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
         <MetricCard label={`Mínimo ${first.year}`} value={formatFromUsd(first.low)} tone="neutral" />
         <MetricCard label={`Mínimo ${last.year}`} value={formatFromUsd(last.low)} tone="btc" />
-        <MetricCard label="Subida del suelo" value={`+${formatCompact(subida)}%`} tone="bull" />
+        <MetricCard label="Subida del suelo" value={formatGainPct(subida)} tone="bull" />
       </div>
 
       <div data-crece className="mt-4 h-64 sm:h-80">

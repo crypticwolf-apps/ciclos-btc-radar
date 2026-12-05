@@ -142,7 +142,8 @@ const DivergenceChart = memo(function DivergenceChart({ timeline }: { timeline: 
     [formatFromUsd],
   );
   return (
-    <div data-crece className="mt-4 h-64">
+    <div className="mt-4">
+      <div data-crece className="h-64">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={timeline} margin={MARGEN}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--grid-line)" />
@@ -157,9 +158,33 @@ const DivergenceChart = memo(function DivergenceChart({ timeline }: { timeline: 
           <Line yAxisId="precio" type="monotone" dataKey="price" name="Precio" stroke="#f59e0b" strokeWidth={2} strokeDasharray="5 5" dot={PUNTO_PRECIO} isAnimationActive={false} />
         </LineChart>
       </ResponsiveContainer>
+      </div>
+      <Leyenda />
     </div>
   );
 });
+
+/** Qué es cada línea: sin leyenda, tres colores sin nombre. */
+function Leyenda() {
+  const items = [
+    { color: '#22c55e', texto: 'Ballenas', detalle: 'valor grande liquidado' },
+    { color: '#ef4444', texto: 'Retail', detalle: 'direcciones activas' },
+    { color: '#f59e0b', texto: 'Precio de BTC', detalle: 'escala propia', discontinua: true },
+  ];
+  return (
+    <ul className="mt-1 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11px]">
+      {items.map((i) => (
+        <li key={i.texto} className="flex items-center gap-1.5">
+          <svg width="18" height="6" aria-hidden="true" className="shrink-0">
+            <line x1="0" y1="3" x2="18" y2="3" stroke={i.color} strokeWidth="2.5" strokeDasharray={i.discontinua ? '4 3' : undefined} />
+          </svg>
+          <span className="font-semibold text-secondary">{i.texto}</span>
+          <span className="text-muted">· {i.detalle}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 interface SignalState {
   status: string;

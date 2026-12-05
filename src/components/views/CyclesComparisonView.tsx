@@ -41,9 +41,11 @@ export function DondeEstaCadaCicloCard({ data, vivo = true }: { data: MarketData
   const { query: alt, data: altData } = useLiveAltseason(vivo);
 
   const tech = data.technicals;
-  const cycleLow = tech?.cycleLow ?? null;
-  const cycleHigh = tech?.cycleHigh ?? null;
   const price = data.bitcoin.precio;
+  // Suelo y techo de los cierres hasta ayer; si el precio en vivo los rompe, hoy
+  // es el nuevo suelo o el nuevo techo (nunca «−1 % sobre el suelo»).
+  const cycleLow = tech?.cycleLow == null ? null : Math.min(tech.cycleLow, price);
+  const cycleHigh = tech?.cycleHigh == null ? null : Math.max(tech.cycleHigh, price);
   const posInCycle =
     cycleLow != null && cycleHigh != null && cycleHigh > cycleLow
       ? Math.max(0, Math.min(100, ((price - cycleLow) / (cycleHigh - cycleLow)) * 100))
@@ -97,6 +99,7 @@ export function DondeEstaCadaCicloCard({ data, vivo = true }: { data: MarketData
             posInCycle,
             altScore,
             altData?.result.classification ?? '',
+            altData?.result.phase === 'caida-general',
           )}
         </p>
       </div>
@@ -119,7 +122,7 @@ export function SamePointCard({ data }: { data: MarketData }) {
     <CollapsibleCard
       title="A la misma altura del ciclo"
       titleClassName="text-primary"
-      subtitle={`Cómo iba cada ciclo ${formatNumberEs(dias)} días después de su halving, los mismos que lleva el actual`}
+      subtitle={`Cómo iba cada ciclo ${formatNumberEs(dias)} días después de su halving, los que llevaba el actual en su último cierre diario`}
       info="Compara ciclos en el mismo punto de su reloj en lugar de suelo contra techo: rendimiento desde el precio del día del halving y distancia al techo de ese ciclo, si ya se había alcanzado. Cuatro ciclos son una muestra pequeña: es contexto, no un objetivo de precio."
     >
       <ul className="space-y-2">
@@ -135,7 +138,7 @@ export function SamePointCard({ data }: { data: MarketData }) {
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-xs font-bold text-primary">
                   Ciclo {h.year}
-                  {actual && <span className="ml-1.5 text-[10px] font-semibold uppercase text-btc">hoy</span>}
+                  {actual && <span className="ml-1.5 text-[10px] font-semibold uppercase text-btc">actual</span>}
                 </span>
                 <span className={cx('font-mono text-sm font-bold', pct == null ? 'text-muted' : pct >= 0 ? 'text-bull' : 'text-bear')}>
                   {pct == null ? '—' : formatGainPct(pct)}
@@ -204,6 +207,7 @@ function buildJointReading(
   posInCycle: number | null,
   altScore: number | null,
   altLabel: string,
+  caidaGeneral = false,
 ): string {
   // Sin fecha del último halving la frase se escribe sin ella, en vez de decir
   // «a — días del halving».
@@ -224,8 +228,9 @@ function buildJointReading(
     return `${btcPart} El estado de la rotación hacia altcoins no se puede evaluar ahora mismo por falta de datos.`;
   }
 
-  const altPart =
-    altScore >= 61
+  const altPart = caidaGeneral
+    ? `Las altcoins caen algo menos que Bitcoin, pero casi todas caen: no es una rotación hacia ellas (${altScore}/100).`
+    : altScore >= 61
       ? `La rotación hacia altcoins ya está en marcha (${altScore}/100, ${altLabel.toLowerCase()}).`
       : altScore >= 41
         ? `La rotación hacia altcoins está a medias (${altScore}/100, ${altLabel.toLowerCase()}).`
@@ -234,7 +239,7 @@ function buildJointReading(
   const sync =
     posInCycle != null && posInCycle > 70 && altScore < 41
       ? ' Los dos relojes van desfasados: Bitcoin arriba en su rango pero sin que el capital haya rotado todavía.'
-      : posInCycle != null && posInCycle < 40 && altScore >= 61
+      : posInCycle != null && posInCycle < 40 && altScore >= 61 && !caidaGeneral
         ? ' Llama la atención el desfase: hay rotación hacia altcoins con Bitcoin en la parte baja de su rango.'
         : '';
 
