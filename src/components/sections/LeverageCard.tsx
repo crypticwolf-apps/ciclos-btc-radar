@@ -263,7 +263,8 @@ function Liquidations({ liq }: { liq: Liquidaciones }) {
           <InfoTooltip text="Posiciones cerradas a la fuerza por el exchange al agotarse su garantía. Llegan en directo desde Binance, según ocurren. Si ese canal no abre (en algunos países y redes no lo hace) o aún no ha llegado ninguna, salen las últimas del perpetuo BTC-USDT de OKX, que se actualizan cada minuto." />
         </SubTitulo>
         {liq.respaldo ? (
-          <FreshnessTag freshness="actualizado" at={liq.at} source="OKX · últimas liquidaciones" />
+          // Compacta: cada fila ya dice cuándo fue, y con «hace X» la cabecera se partía en el móvil.
+          <FreshnessTag freshness="actualizado" compact source="OKX · últimas liquidaciones" />
         ) : liq.waiting ? (
           <span className="text-xs text-muted">Escuchando…</span>
         ) : liq.isLive ? (
@@ -296,6 +297,11 @@ function Liquidations({ liq }: { liq: Liquidaciones }) {
             </li>
           ))}
         </ul>
+      )}
+      {liq.respaldo && liq.liquidations.length > 0 && (
+        <p className="mt-1.5 text-[10px] leading-tight text-muted">
+          Las últimas del perpetuo BTC-USDT de OKX: el canal en directo de Binance no ha traído ninguna.
+        </p>
       )}
     </div>
   );
