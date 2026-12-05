@@ -27,6 +27,8 @@ export interface CycleOnchain {
   realizedCapUsd: number;
   marketCapUsd: number;
   puell: number | null;
+  /** Cuantiles 0, 5, …, 100 % del MVRV de los últimos cuatro años. */
+  mvrvCuantiles4a?: number[] | null;
   observedAt: string;
   history: CycleOnchainPoint[];
 }

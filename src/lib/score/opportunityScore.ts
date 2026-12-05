@@ -26,6 +26,7 @@
 // =============================================================================
 
 import { dec } from '../numberEs.js';
+import { percentilEn } from '../indicators.js';
 
 export type BlockId =
   | 'ciclo'
@@ -39,6 +40,8 @@ export type BlockId =
 export interface ScoreInput {
   label: string;
   value: string;
+  /** Aclaración corta bajo el valor («percentil 46 en 4 años»). */
+  nota?: string;
 }
 
 export interface ScoreBlock {
@@ -89,6 +92,29 @@ function scale(value: number, at0: number, at100: number): number {
   return clamp(((value - at0) / (at100 - at0)) * 100);
 }
 
+/**
+ * Nota por PERCENTIL frente a los últimos cuatro años: 100 si el dato de hoy es
+ * el más bajo de la ventana, 0 si es el más alto. `null` sin cuantiles.
+ *
+ * Por qué: los techos de cada ciclo llegan con valores cada vez más bajos. En
+ * el de 2025 el MVRV marcó 2,29, la distancia a la media de 200 semanas +132 %
+ * y la de 200 días +18 %, cuando los umbrales fijos de este cálculo (3,5, +300 %
+ * y +50 %) eran los de 2013-2021. Con ellos el techo de 2025 salía «exigente»
+ * y no «riesgo elevado». Frente a los cuatro años anteriores, los cuatro techos
+ * y los cuatro suelos de la historia salen en su sitio.
+ */
+function porPercentil(valor: number, q: readonly number[] | null | undefined): number | null {
+  if (!q || q.length < 2) return null;
+  const p = percentilEn(valor, q);
+  return p == null ? null : clamp(100 - p);
+}
+
+/** «percentil 46 en 4 años», para enseñar bajo el dato; sin cuantiles, nada. */
+const pctNota = (valor: number, q: readonly number[] | null | undefined): { nota?: string } => {
+  const p = q ? percentilEn(valor, q) : null;
+  return p == null ? {} : { nota: `percentil ${Math.round(p)} en 4 años` };
+};
+
 // --- Entradas ----------------------------------------------------------------
 
 export interface ScoreSources {
@@ -108,6 +134,7 @@ export interface ScoreSources {
   cross: 'golden' | 'death' | 'ninguno';
   return30d: number | null;
   return90d: number | null;
+  return365d?: number | null;
 
   fearGreed: number | null;
   fearGreedLabel: string | null;
@@ -130,6 +157,19 @@ export interface ScoreSources {
   mempoolBlocksToClear: number | null;
 
   volatility30d: number | null;
+
+  /**
+   * Cuantiles 0, 5, …, 100 % de los últimos cuatro años de cada métrica de
+   * valoración. Con ellos el dato de hoy se compara con su propia historia
+   * reciente; sin ellos (respuesta antigua, fuente de respaldo) se usan
+   * umbrales fijos.
+   */
+  cuantiles?: {
+    mvrv?: number[] | null;
+    mayer?: number[] | null;
+    dist200w?: number[] | null;
+    ret365?: number[] | null;
+  };
 
   /** Fechas de observación conocidas, por bloque. */
   observedAt?: Partial<Record<BlockId, string | null>>;
@@ -162,24 +202,27 @@ function blockCiclo(s: ScoreSources): Draft {
   }
 
   if (s.mvrv != null) {
+    // Frente a sus cuatro últimos años; sin esa historia, umbrales fijos:
     // MVRV 0,8 = suelo histórico (100); 3,5 = sobrecalentado (0).
+    const q = s.cuantiles?.mvrv;
     parts.push({
-      value: scale(s.mvrv, 3.5, 0.8),
+      value: porPercentil(s.mvrv, q) ?? scale(s.mvrv, 3.5, 0.8),
       label: 'MVRV',
       detail: dec(s.mvrv, 2),
     });
-    inputs.push({ label: 'MVRV', value: dec(s.mvrv, 2) });
+    inputs.push({ label: 'MVRV', value: dec(s.mvrv, 2), ...pctNota(s.mvrv, q) });
   }
 
+  // El NUPL es 1 − 1/MVRV: la MISMA información. Antes puntuaba aparte y el
+  // MVRV contaba doble en el bloque; ahora se enseña, pero no vota.
   if (s.nupl != null) {
-    // NUPL 0,6 = euforia (0); -0,2 = capitulación (100).
-    parts.push({ value: scale(s.nupl, 0.6, -0.2), label: 'NUPL', detail: `${dec((s.nupl * 100), 0)}%` });
-    inputs.push({ label: 'NUPL', value: `${dec((s.nupl * 100), 0)}%` });
+    inputs.push({ label: 'NUPL', value: `${dec(s.nupl * 100, 0)}%` });
   }
 
+  // El Puell Multiple se enseña, pero no vota: desde que los halvings recortan
+  // la emisión y los ETF mueven el precio, ya no marca techos (1,47 en el de
+  // 2021 y 1,07 en el de 2025, que con su umbral salían «favorables»).
   if (s.puell != null) {
-    // Puell 0,4 = mineros exprimidos, suele coincidir con suelos (100); 4 = techo (0).
-    parts.push({ value: scale(s.puell, 4, 0.4), label: 'Puell Multiple', detail: dec(s.puell, 2) });
     inputs.push({ label: 'Puell Multiple', value: dec(s.puell, 2) });
   }
 
@@ -221,16 +264,26 @@ function blockTecnico(s: ScoreSources): Draft {
 
   if (s.price != null && s.sma200 != null) {
     const dist = ((s.price - s.sma200) / s.sma200) * 100;
-    // Comprar un 30% por debajo de la media de 200 d ha sido históricamente
-    // mejor punto de entrada que un 50% por encima.
-    parts.push({ value: scale(dist, 50, -30), label: 'Distancia a la media de 200 d', detail: `${dec(dist, 1)}%` });
-    inputs.push({ label: 'vs. media 200 d', value: `${dist >= 0 ? '+' : ''}${dec(dist, 1)}%` });
+    // Frente a sus cuatro últimos años; sin esa historia, comprar un 30% por
+    // debajo de la media de 200 d ha sido mejor entrada que un 50% por encima.
+    const q = s.cuantiles?.mayer;
+    parts.push({
+      value: porPercentil(dist, q) ?? scale(dist, 50, -30),
+      label: 'Distancia a la media de 200 d',
+      detail: `${dec(dist, 1)}%`,
+    });
+    inputs.push({ label: 'vs. media 200 d', value: `${dist >= 0 ? '+' : ''}${dec(dist, 1)}%`, ...pctNota(dist, q) });
   }
 
   if (s.price != null && s.sma200w != null) {
     const dist = ((s.price - s.sma200w) / s.sma200w) * 100;
-    parts.push({ value: scale(dist, 300, 0), label: 'Distancia a la media de 200 semanas', detail: `${dec(dist, 0)}%` });
-    inputs.push({ label: 'vs. media 200 sem.', value: `${dist >= 0 ? '+' : ''}${dec(dist, 0)}%` });
+    const q = s.cuantiles?.dist200w;
+    parts.push({
+      value: porPercentil(dist, q) ?? scale(dist, 300, 0),
+      label: 'Distancia a la media de 200 semanas',
+      detail: `${dec(dist, 0)}%`,
+    });
+    inputs.push({ label: 'vs. media 200 sem.', value: `${dist >= 0 ? '+' : ''}${dec(dist, 0)}%`, ...pctNota(dist, q) });
   }
 
   if (s.cross !== 'ninguno') {
@@ -303,14 +356,17 @@ function blockDerivados(s: ScoreSources): Draft {
   if (s.fundingRate != null) {
     const pct8h = s.fundingRate * 100;
     // Funding muy positivo = largos apalancados pagando: mercado recalentado.
-    parts.push({ value: scale(pct8h, 0.08, -0.02), label: 'Funding', detail: `${dec(pct8h, 4)}%` });
+    // Centrado en el 0,01 % cada 8 h, el tipo base de los exchanges: ese es el
+    // funding NORMAL y vale 50. Antes valía 70, como si fuera una oportunidad.
+    parts.push({ value: scale(pct8h, 0.06, -0.04), label: 'Funding', detail: `${dec(pct8h, 4)}%` });
     inputs.push({ label: 'Funding (8 h)', value: `${pct8h >= 0 ? '+' : ''}${dec(pct8h, 4)}%` });
   }
 
   if (s.openInterestChange24hPct != null) {
     // Interés abierto disparándose = más riesgo de liquidaciones en cadena.
+    // Simétrico: sin cambio vale 50 (antes 40, como si fuera algo malo).
     parts.push({
-      value: scale(s.openInterestChange24hPct, 15, -10),
+      value: scale(s.openInterestChange24hPct, 12, -12),
       label: 'Interés abierto 24 h',
       detail: `${dec(s.openInterestChange24hPct, 1)}%`,
     });
@@ -434,13 +490,9 @@ function blockRed(s: ScoreSources): Draft {
   }
 
   if (s.mempoolBlocksToClear != null) {
-    // Congestión alta encarece usar la red; no es bueno ni malo para el precio,
-    // pero sí un indicador de fricción, así que pesa poco y en rango estrecho.
-    parts.push({
-      value: scale(s.mempoolBlocksToClear, 150, 2),
-      label: 'Congestión',
-      detail: `${s.mempoolBlocksToClear} bloques`,
-    });
+    // La congestión no es buena ni mala para el precio, y casi nunca pasa de
+    // unas decenas de bloques: puntuada, sumaba siempre unos 45 puntos de
+    // «oportunidad» al bloque. Se enseña, pero no vota.
     inputs.push({ label: 'Cola de la mempool', value: `${s.mempoolBlocksToClear} bloques` });
   }
 
@@ -456,46 +508,56 @@ function blockRed(s: ScoreSources): Draft {
     inputs,
     explain: (score) =>
       score >= 65
-        ? 'La red gana potencia de minado y opera sin congestión.'
+        ? 'La red gana potencia de minado: la dificultad sube con fuerza.'
         : score >= 40
           ? 'La red funciona con normalidad.'
-          : 'La red pierde potencia de minado o está congestionada.',
+          : 'La red pierde potencia de minado: la dificultad bajará.',
   };
 }
 
-/** 7) Riesgo: volatilidad realizada. */
+/**
+ * 7) Riesgo: el recorrido del último año.
+ *
+ * Cuánto ha subido (o bajado) el precio en un año, en absoluto y frente a los
+ * cuatro años anteriores: de todo lo que mide esta temperatura, lo que más ha
+ * anticipado los doce meses siguientes. Antes puntuaba la volatilidad de 30
+ * días, pero los techos recientes llegaron en calma (un 27 % en el de 2025) y
+ * los suelos con la volatilidad disparada (un 75 % en el de 2022): la nota iba
+ * al revés en los dos extremos. Se enseña, pero no vota.
+ */
 function blockRiesgo(s: ScoreSources): Draft {
   const parts: Draft['parts'] = [];
   const inputs: ScoreInput[] = [];
+  const signo = (v: number) => (v >= 0 ? '+' : '');
 
-  if (s.volatility30d != null) {
-    // Volatilidad baja = entorno más manejable para construir posición.
-    parts.push({
-      value: scale(s.volatility30d, 90, 25),
-      label: 'Volatilidad 30 d',
-      detail: `${dec(s.volatility30d, 0)}%`,
-    });
-    inputs.push({ label: 'Volatilidad anualizada (30 d)', value: `${dec(s.volatility30d, 1)}%` });
+  if (s.return365d != null) {
+    // +200 % en un año = 0 (mucho recorrido que deshacer); −60 % = 100.
+    parts.push({ value: scale(s.return365d, 200, -60), label: 'Rendimiento 1 año', detail: `${dec(s.return365d, 0)}%` });
+    const q = s.cuantiles?.ret365;
+    const rel = porPercentil(s.return365d, q);
+    if (rel != null) parts.push({ value: rel, label: 'Rendimiento 1 año frente a 4 años', detail: pctNota(s.return365d, q).nota ?? '' });
+    inputs.push({ label: 'Rendimiento 1 año', value: `${signo(s.return365d)}${dec(s.return365d, 1)}%`, ...pctNota(s.return365d, q) });
   }
 
   if (s.return30d != null) {
-    // Subidas verticales recientes elevan el riesgo de retroceso.
-    parts.push({ value: scale(s.return30d, 45, -25), label: 'Rendimiento 30 d', detail: `${dec(s.return30d, 1)}%` });
-    inputs.push({ label: 'Rendimiento 30 d', value: `${s.return30d >= 0 ? '+' : ''}${dec(s.return30d, 1)}%` });
+    inputs.push({ label: 'Rendimiento 30 d', value: `${signo(s.return30d)}${dec(s.return30d, 1)}%` });
+  }
+  if (s.volatility30d != null) {
+    inputs.push({ label: 'Volatilidad anualizada (30 d)', value: `${dec(s.volatility30d, 1)}%` });
   }
 
   return {
     id: 'riesgo',
-    label: 'Riesgo y volatilidad',
+    label: 'Recorrido del último año',
     weight: 12,
     parts,
     inputs,
     explain: (score) =>
       score >= 65
-        ? 'La volatilidad reciente es contenida y el precio no viene de un tramo vertical.'
+        ? 'El precio viene de un año de caídas o de subidas modestas: queda poco recorrido acumulado que deshacer.'
         : score >= 40
-          ? 'La volatilidad está en niveles habituales para Bitcoin.'
-          : 'La volatilidad es alta o el precio viene de un movimiento muy rápido: mayor riesgo de vaivenes.',
+          ? 'El recorrido del último año está en niveles habituales para Bitcoin.'
+          : 'El precio acumula una subida grande en el último año, de las mayores de los cuatro últimos: más recorrido que se puede deshacer.',
   };
 }
 

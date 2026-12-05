@@ -11,6 +11,9 @@ import {
   positionInRange,
   maCross,
   computeTechnicals,
+  cuantiles,
+  cuantilesPrecio,
+  percentilEn,
 } from './indicators';
 
 describe('Hechos de los halvings', () => {
@@ -141,5 +144,41 @@ describe('rsiSeries', () => {
 
   it('devuelve todo null si no hay suficientes cierres', () => {
     expect(rsiSeries([1, 2, 3], 14).every((v) => v === null)).toBe(true);
+  });
+});
+
+describe('Cuantiles y percentiles (la temperatura compara con los últimos cuatro años)', () => {
+  it('los cuantiles describen la distribución: mínimo, mediana y máximo', () => {
+    const q = cuantiles(Array.from({ length: 1001 }, (_, i) => i))!;
+    expect(q).toHaveLength(21);
+    expect(q[0]).toBe(0);
+    expect(q[10]).toBe(500);
+    expect(q[20]).toBe(1000);
+  });
+
+  it('con menos de un año de datos no hay cuantiles', () => {
+    expect(cuantiles([1, 2, 3])).toBeNull();
+  });
+
+  it('el percentil interpola entre cuantiles y se queda en 0-100', () => {
+    const q = Array.from({ length: 21 }, (_, k) => k * 10); // 0..200
+    expect(percentilEn(100, q)).toBe(50);
+    expect(percentilEn(15, q)).toBeCloseTo(7.5, 5);
+    expect(percentilEn(-5, q)).toBe(0);
+    expect(percentilEn(999, q)).toBe(100);
+  });
+
+  it('los cuantiles de precio salen de la serie: media de 200 d, de 200 semanas y rendimiento a un año', () => {
+    const closes = Array.from({ length: 3000 }, (_, i) => 100 * Math.exp(i / 1000));
+    const q = cuantilesPrecio(closes);
+    expect(q.mayer).toHaveLength(21);
+    expect(q.dist200w).toHaveLength(21);
+    // Crecimiento constante: el rendimiento a un año es siempre e^0,365 − 1 ≈ 44 %.
+    expect(q.ret365![0]).toBeCloseTo(44.05, 1);
+    expect(q.ret365![20]).toBeCloseTo(44.05, 1);
+  });
+
+  it('el RSI de una serie plana es 50, no 100', () => {
+    expect(rsi(Array.from({ length: 30 }, () => 100))).toBe(50);
   });
 });

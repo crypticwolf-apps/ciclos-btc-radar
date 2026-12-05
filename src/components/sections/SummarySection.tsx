@@ -203,10 +203,12 @@ function BlockRow({ block }: { block: ScoreBlock }) {
         {block.inputs.length > 0 && (
           <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
             {block.inputs.map((input) => (
-              <div key={input.label} className="flex min-w-0 items-baseline justify-between gap-2 text-[11px]">
+              <div key={input.label} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2 text-[11px]">
                 {/* Baja de línea si no cabe, en vez de cortarse («Tendencia d…»). */}
                 <dt className="min-w-0 leading-snug text-muted">{input.label}</dt>
-                <dd className="shrink-0 font-mono text-secondary">{input.value}</dd>
+                <dd className="text-right font-mono text-secondary">{input.value}</dd>
+                {/* La aclaración, debajo y a la derecha: al lado no cabía. */}
+                {input.nota && <dd className="col-span-2 text-right text-[10px] leading-tight text-muted">{input.nota}</dd>}
               </div>
             ))}
           </dl>

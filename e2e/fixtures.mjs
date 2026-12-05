@@ -14,6 +14,9 @@ const D = 86_400_000;
 const env = (data, sources = []) => ({ ok: true, data, meta: { generatedAt: iso(now), sources } });
 const src = (provider, status = 'live', extra = {}) => ({ provider, status, fetchedAt: iso(now - 5 * 60_000), ...extra });
 
+/** Cuantiles 0, 5, …, 100 % repartidos por igual entre dos valores. */
+const rampa = (de, a) => Array.from({ length: 21 }, (_, k) => Number((de + ((a - de) * k) / 20).toFixed(3)));
+
 // Serie diaria sintética de precio (5 años) para el gráfico.
 const points = [];
 for (let i = 1825; i >= 0; i--) {
@@ -74,7 +77,7 @@ export const dashboard = env({
   market: {
     summary: { priceUsd: price, priceEur: price * 0.86, change1h: 0.3, change24h: 1.8, change7d: 4.2, change30d: 9.1, change1y: -12.4, marketCapUsd: price * 19_930_000, volume24hUsd: 38_100_000_000, ath: 124_725, athDate: '2025-10-06T00:00:00.000Z', fromAthPct: -37.14 },
     global: { marketCapUsd: 2_620_000_000_000, volume24hUsd: 91_000_000_000, btcDominance: 59.1, marketCapChange24h: 1.2 },
-    indicators: { rsi14: 56.2, sma50: price * 0.95, sma200: price * 1.06, sma200w: price * 0.66, cross: 'ninguno', volatility30d: 41.5, return7d: 4.2, return30d: 9.1, return90d: 6.3, return365d: -12.4, trend: 'lateral', cycleLow: 15_758, cycleHigh: 124_725, minYear: 61_850, maxYear: 124_725, samples: 5800 },
+    indicators: { rsi14: 56.2, sma50: price * 0.95, sma200: price * 1.06, sma200w: price * 0.66, cross: 'ninguno', volatility30d: 41.5, return7d: 4.2, return30d: 9.1, return90d: 6.3, return365d: -12.4, trend: 'lateral', cycleLow: 15_758, cycleHigh: 124_725, minYear: 61_850, maxYear: 124_725, samples: 5800, cuantiles4a: { mayer: rampa(-40, 80), dist200w: rampa(-20, 200), ret365: rampa(-50, 150) } },
     sentiment: { value: 44, classification: 'Miedo', changeVsYesterday: 3, updatedAt: iso(now), history: Array.from({ length: 30 }, (_, i) => ({ value: 30 + ((i * 7) % 25), date: iso(now - (29 - i) * D) })) },
     sentimentExtremes: [
       { label: 'feb 2018', value: 8, date: '2018-02-05T00:00:00Z', current: false },
@@ -86,7 +89,7 @@ export const dashboard = env({
   },
   onchain: {
     halving: halvingProgress,
-    cycle: { mvrv: 1.62, nupl: 0.38, realizedCapUsd: 960_000_000_000, marketCapUsd: price * 19_930_000, puell: 0.88, observedAt: day(now - D), history: [] },
+    cycle: { mvrv: 1.62, nupl: 0.38, realizedCapUsd: 960_000_000_000, marketCapUsd: price * 19_930_000, puell: 0.88, mvrvCuantiles4a: rampa(0.8, 2.6), observedAt: day(now - D), history: [] },
     halvings,
     flow: { timeline: Array.from({ length: 6 }, (_, i) => ({ period: `S${i + 1}`, whaleIndex: 100 + i * 3, retailIndex: 100 - i * 2, priceK: 70 + i * 1.5, current: i === 5 })), recentWhaleChange: 15, recentRetailChange: -10, recentPriceChange: 8, weeks: 6, observedAt: day(now - D) },
   },

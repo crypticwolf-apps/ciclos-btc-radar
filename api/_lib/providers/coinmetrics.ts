@@ -4,7 +4,9 @@ import { swr } from '../cache.js';
 import { metaFromCache, type ProviderResult } from '../respond.js';
 import {
   computeTechnicals,
+  cuantiles,
   halvingTiming,
+  VENTANA_CICLO_DIAS,
   type Technicals,
 } from '../../../src/lib/indicators.js';
 
@@ -165,6 +167,8 @@ export interface CycleOnchain {
   marketCapUsd: number;
   /** Puell Multiple: emisión diaria en USD frente a su media de 365 d. */
   puell: number | null;
+  /** Cuantiles 0, 5, …, 100 % del MVRV de los últimos cuatro años. */
+  mvrvCuantiles4a: number[] | null;
   /** Fecha REAL de observación del último dato (ISO UTC). Dato diario. */
   observedAt: string;
   /** Serie MVRV/NUPL del último año para el gráfico de ciclo. */
@@ -173,8 +177,11 @@ export interface CycleOnchain {
 
 export async function getCycleOnchain(): Promise<ProviderResult<CycleOnchain>> {
   const r = await swr('cm:cycle', { ttlMs: 6 * 60 * 60_000, staleMs: 48 * 60 * 60_000 }, async () => {
-    // 400 días: suficiente para la media de 365 d del Puell Multiple.
-    const rows = await fetchSeries(['CapMVRVCur', 'CapMrktCurUSD', 'IssTotUSD'], startDate(400));
+    // Cuatro años y algo: la media de 365 d del Puell Multiple y, sobre todo,
+    // con qué MVRV se compara el de hoy. Los techos de ciclo cada vez llegan
+    // más bajos (4,7 en 2013, 4,4 en 2017, 2,85 en 2021, 2,29 en 2025): un
+    // umbral fijo deja de verlos; frente a los cuatro años anteriores, sí.
+    const rows = await fetchSeries(['CapMVRVCur', 'CapMrktCurUSD', 'IssTotUSD'], startDate(VENTANA_CICLO_DIAS + 40));
 
     const mvrvLast = lastOf(rows, 'CapMVRVCur');
     const capLast = lastOf(rows, 'CapMrktCurUSD');
@@ -208,6 +215,12 @@ export async function getCycleOnchain(): Promise<ProviderResult<CycleOnchain>> {
       realizedCapUsd: Math.round(capLast.value / mvrvLast.value),
       marketCapUsd: Math.round(capLast.value),
       puell,
+      mvrvCuantiles4a: cuantiles(
+        rows
+          .slice(-VENTANA_CICLO_DIAS)
+          .map((row) => num(row, 'CapMVRVCur'))
+          .filter((v): v is number => v != null && v > 0),
+      ),
       observedAt: mvrvLast.at,
       history,
     } satisfies CycleOnchain;

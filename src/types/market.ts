@@ -65,6 +65,12 @@ export interface BtcIndicators {
   maxYear: number | null;
   /** Nº de cierres diarios usados en el cálculo. */
   samples: number;
+  /**
+   * Cuantiles 0, 5, …, 100 % de cuatro años de cada métrica (distancia a la
+   * media de 200 d y a la de 200 semanas, rendimiento a un año). Ausentes en
+   * respuestas antiguas o con el respaldo de solo 365 días.
+   */
+  cuantiles4a?: { mayer: number[] | null; dist200w: number[] | null; ret365: number[] | null };
 }
 
 /** Tipo de cambio EUR/USD derivado del propio proveedor de mercado. */

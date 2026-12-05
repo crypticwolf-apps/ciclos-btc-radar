@@ -61,6 +61,7 @@ export function scoreSourcesFrom(d: DashboardResponse): ScoreSources {
     cross: tech?.cross ?? 'ninguno',
     return30d: tech?.return30d ?? null,
     return90d: tech?.return90d ?? null,
+    return365d: tech?.return365d ?? null,
 
     fearGreed: d.market.sentiment?.value ?? null,
     fearGreedLabel: d.market.sentiment?.classification ?? null,
@@ -78,6 +79,13 @@ export function scoreSourcesFrom(d: DashboardResponse): ScoreSources {
     mempoolBlocksToClear: net?.mempool?.blocksToClear ?? null,
 
     volatility30d: tech?.volatility30d ?? null,
+
+    cuantiles: {
+      mvrv: cycle?.mvrvCuantiles4a ?? null,
+      mayer: tech?.cuantiles4a?.mayer ?? null,
+      dist200w: tech?.cuantiles4a?.dist200w ?? null,
+      ret365: tech?.cuantiles4a?.ret365 ?? null,
+    },
 
     observedAt: {
       ciclo: cycle?.observedAt ?? null,

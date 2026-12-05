@@ -57,6 +57,33 @@ describe('detectSwings', () => {
   it('con una serie vacía no revienta', () => {
     expect(detectSwings([])).toEqual([]);
   });
+
+  it('un techo que el precio supera antes del suelo no era el techo (2021: abril → noviembre)', () => {
+    // Como en 2021: 5.000 → 63.446 (abril) → −54 % → 67.542 (noviembre, más
+    // alto, sin llegar a ×4 desde el bache) → 15.758 → ×4.
+    const start = Date.parse('2020-03-12T00:00:00.000Z');
+    const serie: DailyClose[] = [{ t: start, day: '2020-03-12', price: 5_000 }];
+    const push = (to: number, days: number) => {
+      const last = serie[serie.length - 1]!;
+      serie.push(...ramp(last.price, to, days, last.t));
+    };
+    push(63_446, 400);
+    push(29_000, 90);
+    push(67_542, 120);
+    push(15_758, 370);
+    push(62_991, 470);
+    push(68_092, 1); // el mismo día: ×4 desde el suelo y por encima del techo
+    push(73_000, 10);
+    const sw = detectSwings(serie);
+    const picos = sw.filter((s) => s.kind === 'pico').map((s) => Math.round(s.point.price));
+    expect(picos).toContain(67_542);
+    expect(picos).not.toContain(63_446);
+    // El suelo de 2022 se confirma aunque el mismo día se supere el techo de 2021.
+    expect(sw.filter((s) => s.kind === 'suelo').map((s) => Math.round(s.point.price))).toContain(15_758);
+    // Y la caída de ese ciclo se mide desde el máximo de verdad.
+    const d = deriveHistory(serie, 'prueba').drawdowns.find((x) => x.period.startsWith('2021'))!;
+    expect(d.drawdownPct).toBe(Math.round((15_758 / 67_542 - 1) * 100));
+  });
 });
 
 describe('deriveHistory', () => {

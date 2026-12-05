@@ -522,11 +522,30 @@ export function InfoView() {
             </p>
             <p>
               Los bloques y su peso: ciclo y distancia a máximos (22), tendencia técnica (18),
-              sentimiento (15), liquidez (15), derivados (12), riesgo y volatilidad (12) y red (6). La
-              liquidez junta las stablecoins con la{' '}
+              sentimiento (15), liquidez (15), derivados (12), recorrido del último año (12) y red (6).
+              La liquidez junta las stablecoins con la{' '}
               <strong className="text-primary">liquidez neta de la Fed</strong> (su variación en unas
               ocho semanas) y la M2 interanual: lo que puntúa es si el dinero disponible crece o se
               contrae.
+            </p>
+            <p>
+              El MVRV, la distancia del precio a sus medias de 200 días y de 200 semanas y el
+              rendimiento a un año se comparan con{' '}
+              <strong className="text-primary">sus propios cuatro años anteriores</strong> (un ciclo de
+              halving): cuentan como caros si están entre los valores más altos de ese periodo. Con
+              umbrales fijos dejaban de ver los techos, porque cada ciclo llega a ellos con valores más
+              bajos: el MVRV marcó 4,7 en 2013, 4,4 en 2017, 2,85 en 2021 y 2,29 en 2025. Calculada
+              hacia atrás con los bloques que tienen historia (ciclo, técnico, sentimiento y recorrido),
+              así calibrada marca riesgo alto en los cuatro techos de la historia (entre 76 y 96) y bajo
+              en los cuatro suelos (entre 7 y 13), y es la versión que mejor ha anticipado el año
+              siguiente.
+            </p>
+            <p>
+              Algunos datos se enseñan pero no votan: el NUPL, porque es el mismo MVRV con otra
+              fórmula (1 − 1/MVRV) y antes contaba doble; el Puell Multiple, que dejó de marcar techos
+              tras los últimos halvings; la volatilidad, que en los techos recientes estaba baja y en
+              los suelos disparada, al revés de lo que se le pedía; y la congestión de la red, que no
+              dice nada del precio.
             </p>
             <p>
               Si una fuente no responde, su bloque queda{' '}

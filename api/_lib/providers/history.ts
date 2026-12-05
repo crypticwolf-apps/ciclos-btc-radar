@@ -88,6 +88,13 @@ interface Swing {
  * Techos y suelos alternos de la serie (zigzag por umbral). Recorre los cierres
  * manteniendo el extremo provisional y lo confirma cuando el precio se aleja lo
  * suficiente en sentido contrario.
+ *
+ * Un techo confirmado deja de valer si el precio lo SUPERA antes de confirmar
+ * el suelo siguiente (y al revés con los suelos): aquella caída fue una
+ * corrección dentro del mismo ciclo, no su final. Sin esto, la caída de abril a
+ * julio de 2021 (−54 %) cerraba el ciclo en 63.446 $ y el máximo real de
+ * noviembre (67.542 $) no aparecía nunca: un techo es el MÁXIMO entre dos
+ * suelos.
  */
 export function detectSwings(series: DailyClose[]): Swing[] {
   if (series.length === 0) return [];
@@ -99,6 +106,7 @@ export function detectSwings(series: DailyClose[]): Swing[] {
   for (let i = 1; i < series.length; i++) {
     const price = series[i]!.price;
     const extreme = series[extremeIndex]!.price;
+    const anterior = swings[swings.length - 1];
 
     if (looking === 'pico') {
       if (price > extreme) {
@@ -107,15 +115,28 @@ export function detectSwings(series: DailyClose[]): Swing[] {
         swings.push({ index: extremeIndex, point: series[extremeIndex]!, kind: 'pico' });
         looking = 'suelo';
         extremeIndex = i;
-      }
-    } else {
-      if (price < extreme) {
-        extremeIndex = i;
-      } else if (price >= extreme * (1 + SWING_RISE)) {
-        swings.push({ index: extremeIndex, point: series[extremeIndex]!, kind: 'suelo' });
-        looking = 'pico';
+      } else if (anterior && price < anterior.point.price) {
+        // Pierde el último suelo antes de confirmar el techo: no era el suelo.
+        swings.pop();
+        looking = 'suelo';
         extremeIndex = i;
       }
+      continue;
+    }
+
+    if (price < extreme) {
+      extremeIndex = i;
+    } else if (price >= extreme * (1 + SWING_RISE)) {
+      // Primero se confirma el suelo: el 4 de marzo de 2024 el precio dio a la
+      // vez el ×4 desde el suelo de 2022 y superó el techo de 2021.
+      swings.push({ index: extremeIndex, point: series[extremeIndex]!, kind: 'suelo' });
+      looking = 'pico';
+      extremeIndex = i;
+    } else if (anterior && price > anterior.point.price) {
+      // Supera el último techo antes de confirmar el suelo: no era el techo.
+      swings.pop();
+      looking = 'pico';
+      extremeIndex = i;
     }
   }
 

@@ -113,7 +113,7 @@ describe('Score de oportunidad · redistribución de pesos', () => {
         fundingRate: 0.0001,
         stablecoinChange30dPct: 0,
         nextDifficultyAdjustmentPct: 1,
-        volatility30d: 45,
+        return365d: 20,
       }),
     );
     expect(todo.confianza).toBe('alta');
@@ -206,5 +206,63 @@ describe('Score de oportunidad · liquidez macro', () => {
   it('los pesos nominales siguen sumando 100', () => {
     const r = computeOpportunityScore(vacio);
     expect(r.bloques.reduce((acc, b) => acc + b.weight, 0)).toBe(100);
+  });
+});
+
+describe('Score de oportunidad · calibración (auditoría con la serie real 2010-2026)', () => {
+  const nota = (r: ReturnType<typeof computeOpportunityScore>, id: string) => r.bloques.find((b) => b.id === id)!.score;
+
+  it('el NUPL es 1 − 1/MVRV: se enseña pero no vota (antes el MVRV contaba doble)', () => {
+    const a = computeOpportunityScore(con({ mvrv: 2, nupl: 0.5 }));
+    const b = computeOpportunityScore(con({ mvrv: 2, nupl: -0.4 }));
+    expect(nota(a, 'ciclo')).toBe(nota(b, 'ciclo'));
+    expect(a.bloques.find((x) => x.id === 'ciclo')!.inputs.map((i) => i.label)).toContain('NUPL');
+  });
+
+  it('el Puell y la congestión se enseñan pero no votan', () => {
+    const puellAlto = computeOpportunityScore(con({ drawdownFromAthPct: -20, puell: 3.5 }));
+    const puellBajo = computeOpportunityScore(con({ drawdownFromAthPct: -20, puell: 0.5 }));
+    expect(nota(puellAlto, 'ciclo')).toBe(nota(puellBajo, 'ciclo'));
+    const r = computeOpportunityScore(con({ mempoolBlocksToClear: 3 }));
+    expect(nota(r, 'red')).toBeNull();
+  });
+
+  it('la volatilidad no vota: el recorrido del último año sí', () => {
+    expect(nota(computeOpportunityScore(con({ volatility30d: 27 })), 'riesgo')).toBeNull();
+    const subida = computeOpportunityScore(con({ return365d: 180 }));
+    const caida = computeOpportunityScore(con({ return365d: -50 }));
+    expect(nota(subida, 'riesgo')!).toBeLessThan(20);
+    expect(nota(caida, 'riesgo')!).toBeGreaterThan(90);
+  });
+
+  it('el funding normal (0,01 % cada 8 h) y un interés abierto sin cambios son neutros', () => {
+    expect(nota(computeOpportunityScore(con({ fundingRate: 0.0001 })), 'derivados')).toBe(50);
+    expect(nota(computeOpportunityScore(con({ openInterestChange24hPct: 0 })), 'derivados')).toBe(50);
+  });
+
+  // Cuantiles de cuatro años como los de octubre de 2025: el MVRV iba de 1,2 a
+  // 2,85 y la distancia a la media de 200 semanas, de −10 % a +190 %.
+  const rampa = (de: number, a: number) => Array.from({ length: 21 }, (_, k) => de + ((a - de) * k) / 20);
+  const techo2025 = con({
+    mvrv: 2.29,
+    price: 124_800,
+    sma200: 105_700, // +18 %
+    sma200w: 53_700, // +132 %
+    return365d: 99,
+    cuantiles: { mvrv: rampa(1.2, 2.85), mayer: rampa(-25, 60), dist200w: rampa(-10, 190), ret365: rampa(-40, 160) },
+  });
+
+  it('con su historia de cuatro años, el techo de 2025 sale como riesgo (no como «exigente»)', () => {
+    const conHistoria = computeOpportunityScore(techo2025);
+    const sinHistoria = computeOpportunityScore({ ...techo2025, cuantiles: undefined });
+    expect(nota(conHistoria, 'ciclo')!).toBeLessThan(nota(sinHistoria, 'ciclo')!);
+    expect(nota(conHistoria, 'tecnico')!).toBeLessThan(nota(sinHistoria, 'tecnico')!);
+    expect(conHistoria.score).toBeLessThan(sinHistoria.score);
+    expect(conHistoria.bloques.find((b) => b.id === 'ciclo')!.inputs.find((i) => i.label === 'MVRV')!.nota).toMatch(/^percentil \d+ en 4 años$/);
+  });
+
+  it('sin cuantiles (respuesta antigua o fuente de respaldo) usa los umbrales fijos', () => {
+    const r = computeOpportunityScore(con({ mvrv: 0.8 }));
+    expect(nota(r, 'ciclo')).toBe(100);
   });
 });

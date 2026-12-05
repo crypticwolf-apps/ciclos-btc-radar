@@ -33,7 +33,9 @@ export function rsi(closes: number[], period = 14): number | null {
     avgGain = (avgGain * (period - 1) + Math.max(d, 0)) / period;
     avgLoss = (avgLoss * (period - 1) + Math.max(-d, 0)) / period;
   }
-  if (avgLoss === 0) return 100;
+  // Sin ninguna bajada, sobrecompra total (100); sin subidas ni bajadas (serie
+  // plana), ni una cosa ni otra: 50, no 100.
+  if (avgLoss === 0) return avgGain === 0 ? 50 : 100;
   return Number((100 - 100 / (1 + avgGain / avgLoss)).toFixed(1));
 }
 
@@ -57,7 +59,7 @@ export function rsiSeries(closes: number[], period = 14): (number | null)[] {
   let avgGain = gains / period;
   let avgLoss = losses / period;
   const value = () =>
-    avgLoss === 0 ? 100 : Number((100 - 100 / (1 + avgGain / avgLoss)).toFixed(1));
+    avgLoss === 0 ? (avgGain === 0 ? 50 : 100) : Number((100 - 100 / (1 + avgGain / avgLoss)).toFixed(1));
   out[period] = value();
 
   for (let i = period + 1; i < closes.length; i++) {
@@ -99,6 +101,87 @@ export function returnOver(closes: number[], days: number): number | null {
   return Number((((now - past) / past) * 100).toFixed(1));
 }
 
+
+// --- Percentiles: dónde está un valor frente a su propia historia ---------------
+
+/** Días de historia con que se compara cada métrica: un ciclo de halving. */
+export const VENTANA_CICLO_DIAS = 1461;
+
+/**
+ * Cuantiles 0 %, 5 %, …, 100 % de una lista (interpolación lineal), redondeados
+ * a 4 cifras significativas. Con 21 números se describe la distribución de
+ * cuatro años de datos sin mandar los cuatro años al navegador.
+ */
+export function cuantiles(valores: readonly number[], pasos = 20): number[] | null {
+  const v = valores.filter(Number.isFinite).slice().sort((a, b) => a - b);
+  if (v.length < 365) return null;
+  return Array.from({ length: pasos + 1 }, (_, k) => {
+    const pos = (k / pasos) * (v.length - 1);
+    const lo = Math.floor(pos);
+    const hi = Math.min(v.length - 1, lo + 1);
+    const x = v[lo]! + (v[hi]! - v[lo]!) * (pos - lo);
+    return Number(x.toPrecision(4));
+  });
+}
+
+/**
+ * Percentil (0-100) de un valor dentro de unos cuantiles equiespaciados (los de
+ * `cuantiles`). 0 = el mínimo de la ventana, 100 = el máximo; entre medias, por
+ * interpolación lineal. Así se compara el dato EN VIVO con su historia.
+ */
+export function percentilEn(valor: number, q: readonly number[]): number | null {
+  if (!Number.isFinite(valor) || q.length < 2) return null;
+  const n = q.length - 1;
+  if (valor <= q[0]!) return 0;
+  if (valor >= q[n]!) return 100;
+  for (let k = 0; k < n; k++) {
+    const a = q[k]!;
+    const b = q[k + 1]!;
+    if (valor <= b) {
+      const t = b > a ? (valor - a) / (b - a) : 0.5;
+      return ((k + t) / n) * 100;
+    }
+  }
+  return 100;
+}
+
+/** Media móvil simple de cada cierre (null mientras no hay `period` cierres). */
+function smaSerie(closes: readonly number[], period: number): (number | null)[] {
+  const out: (number | null)[] = new Array(closes.length).fill(null);
+  let sum = 0;
+  for (let i = 0; i < closes.length; i++) {
+    sum += closes[i]!;
+    if (i >= period) sum -= closes[i - period]!;
+    if (i >= period - 1) out[i] = sum / period;
+  }
+  return out;
+}
+
+/** Cuantiles de cuatro años de las métricas del precio que puntúa la temperatura. */
+export interface CuantilesPrecio {
+  /** Distancia del precio a su media de 200 días, en %. */
+  mayer: number[] | null;
+  /** Distancia a la media de 200 semanas, en %. */
+  dist200w: number[] | null;
+  /** Rendimiento a un año, en %. */
+  ret365: number[] | null;
+}
+
+export function cuantilesPrecio(closes: readonly number[], ventana = VENTANA_CICLO_DIAS): CuantilesPrecio {
+  const desde = Math.max(0, closes.length - ventana);
+  const s200 = smaSerie(closes, 200);
+  const s1400 = smaSerie(closes, 1400);
+  const mayer: number[] = [];
+  const dist200w: number[] = [];
+  const ret365: number[] = [];
+  for (let i = desde; i < closes.length; i++) {
+    const p = closes[i]!;
+    if (s200[i]) mayer.push((p / s200[i]! - 1) * 100);
+    if (s1400[i]) dist200w.push((p / s1400[i]! - 1) * 100);
+    if (i >= 365 && closes[i - 365]! > 0) ret365.push((p / closes[i - 365]! - 1) * 100);
+  }
+  return { mayer: cuantiles(mayer), dist200w: cuantiles(dist200w), ret365: cuantiles(ret365) };
+}
 
 export type MaCross = 'golden' | 'death' | 'ninguno';
 
@@ -210,6 +293,8 @@ export interface Technicals {
   maxYear: number | null;
   /** Nº de cierres diarios usados en el cálculo. */
   samples: number;
+  /** Cuantiles de cuatro años de las métricas que puntúa la temperatura. */
+  cuantiles4a?: CuantilesPrecio;
 }
 
 /**
@@ -244,5 +329,6 @@ export function computeTechnicals(
     minYear: yearSlice.length > 0 ? Math.min(...yearSlice) : null,
     maxYear: yearSlice.length > 0 ? Math.max(...yearSlice) : null,
     samples: closes.length,
+    cuantiles4a: cuantilesPrecio(closes),
   };
 }
