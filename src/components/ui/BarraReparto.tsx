@@ -9,10 +9,10 @@ import { usePausaFuera } from '@/hooks/usePausaFuera';
 // El mismo vidrio que la barra líquida (ui/BarraLiquida): tubo con relieve,
 // sombra sobre la tarjeta, reflejos y un líquido con volumen (claro arriba,
 // oscuro abajo) que brilla un poco. Las cámaras se llenan una tras otra, de
-// izquierda a derecha; luego una onda fluye por la superficie, suben burbujas y
-// la cifra de cada grupo flota dentro de su cámara.
+// izquierda a derecha; luego una onda fluye por la superficie y suben burbujas.
+// Las cifras van fuera, en la leyenda de quien la usa: dentro se repetían.
 //
-// La onda, las burbujas y las cifras van en una capa aparte: moverlas dentro
+// La onda y las burbujas van en una capa aparte: moverlas dentro
 // del dibujo obligaba a repintar en cada fotograma el líquido con su brillo.
 // Todo se para fuera de pantalla (usePausaFuera) y con «reducir movimiento».
 // =============================================================================
@@ -149,7 +149,7 @@ export function BarraReparto({ tramos, etiqueta }: { tramos: readonly TramoRepar
         <rect x="250" y={TUBO.y + TUBO.h - 5} width="70" height="1.6" rx="0.8" fill="#fff" opacity="0.3" />
       </svg>
 
-      {/* Onda, burbujas y cifras: aparecen cuando el líquido ya está dentro. */}
+      {/* Onda y burbujas: aparecen cuando el líquido ya está dentro. */}
       {camaras.length > 0 && (
         <svg
           viewBox="0 0 360 54"
@@ -182,26 +182,6 @@ export function BarraReparto({ tramos, etiqueta }: { tramos: readonly TramoRepar
               )),
             )}
           </g>
-          {/* La cifra de cada grupo, dentro de su cámara (si cabe) */}
-          {camaras
-            .filter((c) => c.w >= 20)
-            .map((c) => (
-              <text
-                key={c.clave}
-                x={c.x + c.w / 2}
-                y={CY + 4.3}
-                textAnchor="middle"
-                fontSize="12.5"
-                fontWeight="800"
-                fill="#fff"
-                stroke="rgba(0,0,0,0.35)"
-                strokeWidth="2.4"
-                paintOrder="stroke"
-                className="font-mono"
-              >
-                {c.valor}
-              </text>
-            ))}
         </svg>
       )}
     </div>
