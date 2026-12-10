@@ -4,6 +4,7 @@ import type { MacroIndicator, MarketData } from '@/types';
 import { Card } from '@/components/ui/Card';
 import { cx } from '@/lib/format';
 import { ESTADO } from '@/components/sections/macroComun';
+import { BarraReparto } from '@/components/ui/BarraReparto';
 
 // =============================================================================
 // Inicio → Entorno macro: cuántos indicadores juegan a favor y en contra de los
@@ -58,18 +59,18 @@ export const MacroHomeCard = memo(function MacroHomeCard({
 
       <p className="mt-2 text-sm leading-relaxed text-secondary">{lectura(favor, contra, total)}</p>
 
-      {/* Reparto de los indicadores: a favor, neutrales y en contra. */}
+      {/* Reparto de los indicadores: a favor, neutrales y en contra, en un tubo
+          de cristal con una cámara de líquido para cada grupo. */}
       <div className="mt-3">
-        <div
-          className="flex h-2.5 overflow-hidden rounded-full bg-white/10"
-          role="img"
-          aria-label={`${favor} a favor, ${neutral} neutrales y ${contra} en contra de ${total} indicadores`}
-        >
-          <span className="h-full bg-emerald-500" style={{ width: `${(favor / total) * 100}%` }} />
-          <span className="h-full bg-slate-400/70" style={{ width: `${(neutral / total) * 100}%` }} />
-          <span className="h-full bg-red-500" style={{ width: `${(contra / total) * 100}%` }} />
-        </div>
-        <p className="mt-1.5 flex flex-wrap gap-x-3 text-[11px] font-semibold" aria-hidden="true">
+        <BarraReparto
+          etiqueta={`${favor} a favor, ${neutral} neutrales y ${contra} en contra de ${total} indicadores`}
+          tramos={[
+            { clave: 'favor', valor: favor, color: '#22c55e', claro: '#86efac', oscuro: '#15803d' },
+            { clave: 'neutral', valor: neutral, color: '#94a3b8', claro: '#e2e8f0', oscuro: '#475569' },
+            { clave: 'contra', valor: contra, color: '#ef4444', claro: '#fca5a5', oscuro: '#991b1b' },
+          ]}
+        />
+        <p className="mt-1 flex justify-between gap-x-3 text-[11px] font-semibold" aria-hidden="true">
           <span className="text-emerald-700 dark:text-bull">{favor} a favor</span>
           <span className="text-muted">{neutral} neutrales</span>
           <span className="text-red-700 dark:text-bear">{contra} en contra</span>
