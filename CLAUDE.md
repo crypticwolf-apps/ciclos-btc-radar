@@ -44,6 +44,13 @@ Vercel en `api/`). Se publica en https://ciclos.cryptoatalaya.com.
   La prueba `e2e/escritorio.spec.ts` lo vigila.
 - Las barras y termómetros líquidos comparten estilos `termo-*` de `index.css`;
   las animaciones se apagan con «reducir movimiento».
+- **Atalaya AI** (`api/atalaya.ts`, `api/_lib/atalaya`): el análisis del día lo
+  escribe DeepSeek (`deepseek-v4-pro` pensando, respaldo `deepseek-flash`) a las
+  04:30 UTC, hora valle, y se guarda en Redis. Solo con datos de la web: el
+  servidor verifica que cada cifra salga de la ficha antes de publicarlo. Sin
+  `DEEPSEEK_API_KEY` o sin Upstash no sale. Resumen en Inicio; completo, el
+  primero de Análisis → Mercado (en escritorio, a todo el ancho al principio de
+  Mercado).
 
 ## Trabajo
 
