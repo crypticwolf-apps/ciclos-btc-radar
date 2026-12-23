@@ -151,21 +151,32 @@ export async function getOnchainFlow(): Promise<ProviderResult<OnchainFlow>> {
   // poco después de que se publique. Ventana stale amplia por si la fuente cae.
   const r = await swr('onchain:flow', { ttlMs: 60 * 60_000, staleMs: 48 * 60 * 60_000 }, async () => {
     const errors: string[] = [];
-    // La primera fuente al día que responda; si ninguna lo está, la más reciente.
-    let elegida: { inputs: FlowInputs; source: string; hasta: number } | null = null;
-    for (const attempt of [
+    // Las dos fuentes a la vez: una detrás de otra, con Blockchain.com atrasada,
+    // la primera carga pasaba de los 6 s que el panel da a cada fuente. Se
+    // queda Blockchain.com si está al día; si no, la más reciente.
+    const fuentes = [
       { source: 'blockchain.com:flow', run: fromBlockchainCom },
       { source: 'coinmetrics:flow', run: fromCoinMetrics },
-    ]) {
-      try {
-        const got = await attempt.run();
-        const hasta = ultimoDia(got);
-        if (!elegida || hasta > elegida.hasta) elegida = { inputs: got, source: attempt.source, hasta };
-        if (Date.now() - hasta <= MAX_RETRASO_MS) break;
-        errors.push(`${attempt.source}: último dato del ${new Date(hasta).toISOString().slice(0, 10)}`);
-      } catch (err) {
-        errors.push(`${attempt.source}: ${err instanceof Error ? err.message : String(err)}`);
+    ];
+    const resultados = await Promise.allSettled(fuentes.map((f) => f.run()));
+    let elegida: { inputs: FlowInputs; source: string; hasta: number } | null = null;
+    for (const [i, r] of resultados.entries()) {
+      const source = fuentes[i]!.source;
+      if (r.status === 'rejected') {
+        errors.push(`${source}: ${r.reason instanceof Error ? r.reason.message : String(r.reason)}`);
+        continue;
       }
+      let hasta: number;
+      try {
+        hasta = ultimoDia(r.value);
+      } catch (err) {
+        errors.push(`${source}: ${err instanceof Error ? err.message : String(err)}`);
+        continue;
+      }
+      const alDia = Date.now() - hasta <= MAX_RETRASO_MS;
+      const elegidaAlDia = elegida != null && Date.now() - elegida.hasta <= MAX_RETRASO_MS;
+      // La primera al día gana; entre atrasadas, la más reciente.
+      if (!elegida || (!elegidaAlDia && (alDia || hasta > elegida.hasta))) elegida = { inputs: r.value, source, hasta };
     }
     if (!elegida) throw new Error(`Sin series on-chain (${errors.join(' · ')})`);
     const { inputs, source, hasta } = elegida;

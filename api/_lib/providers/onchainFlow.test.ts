@@ -38,12 +38,12 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('getOnchainFlow', () => {
-  it('con Blockchain.com al día, se queda con ella', async () => {
+  it('con Blockchain.com al día, se queda con ella aunque Coin Metrics también lo esté', async () => {
     fetchJson.mockResolvedValue(chart(1));
+    getDailyMetrics.mockResolvedValue({ FlowOutExUSD: serie(1), AdrActCnt: serie(1) });
     const r = await getOnchainFlow();
     expect(r.data.source).toBe('blockchain.com:flow');
     expect(r.data.observedAt.slice(0, 10)).toBe('2026-12-22');
-    expect(getDailyMetrics).not.toHaveBeenCalled();
   });
 
   it('si Blockchain.com va semanas atrás, usa Coin Metrics, que está al día', async () => {
