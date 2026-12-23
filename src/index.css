@@ -58,6 +58,16 @@ body,
   min-height: 100%;
 }
 
+/* Móvil: sin el tirón del navegador (en Chrome recarga la página entera). La
+   app tiene el suyo, que solo vuelve a pedir los datos
+   (layout/DeslizarParaActualizar). */
+@media (max-width: 1023px) {
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+}
+
 body {
   margin: 0;
   min-width: 320px;

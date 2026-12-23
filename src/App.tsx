@@ -5,6 +5,7 @@ import { useMarketData } from '@/hooks/useMarketData';
 import { destinoEscritorio, scrollToAnchor, useAppNavigation } from '@/hooks/useAppNavigation';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { TopBar } from '@/components/layout/TopBar';
+import { DeslizarParaActualizar } from '@/components/layout/DeslizarParaActualizar';
 import { Navigation, NavegacionEscritorio, nombreVista } from '@/components/layout/Navigation';
 import { Columnas, useEsEscritorio } from '@/components/layout/Columnas';
 import { HomeView } from '@/components/views/HomeView';
@@ -69,6 +70,8 @@ export default function App() {
     <div className="app-shell min-h-screen overflow-x-clip">
       <div className="ambient ambient-one" aria-hidden="true" />
       <div className="ambient ambient-two" aria-hidden="true" />
+      {/* Móvil: deslizar hacia abajo desde arriba para actualizar los datos. */}
+      {!escritorio && <DeslizarParaActualizar />}
       <TopBar
         source={data?.source ?? 'stale'}
         lastUpdated={lastUpdated}

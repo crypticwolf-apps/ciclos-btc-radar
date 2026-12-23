@@ -21,6 +21,9 @@ export interface MarketPressure {
   askVolume: number;
   spread: number;
   spreadPct: number;
+  /** Mejor compra y mejor venta, en USD (ausentes en respuestas anteriores). */
+  bestBid?: number;
+  bestAsk?: number;
   /** Exchange que sirvió el libro. */
   source: string;
   at: number;

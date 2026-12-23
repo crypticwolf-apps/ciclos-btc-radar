@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import type { AnalisisSubview, CyclesSubview, PrimaryView } from '@/types';
 
 const PRIMARY_VIEWS = new Set<PrimaryView>(['inicio', 'ciclos', 'temperatura', 'analisis', 'ajustes']);
-const CYCLES_SUBVIEWS = new Set<CyclesSubview>(['bitcoin', 'altseason', 'comparativa']);
+const CYCLES_SUBVIEWS = new Set<CyclesSubview>(['bitcoin', 'altseason']);
+/** Donde quedó la antigua subpestaña Comparativa: al final de Ciclo BTC. */
+const ANCLA_COMPARATIVA = 'zona-comparativa';
 const ANALISIS_SUBVIEWS = new Set<AnalisisSubview>(['mercado', 'onchain', 'macro']);
 
 /**
@@ -53,7 +55,7 @@ function readLocation(): Location {
   return { view, sub, subAnalisis };
 }
 
-function writeLocation(loc: Location, replace = false) {
+function writeLocation(loc: Location, replace = false, hash?: string) {
   const url = new URL(window.location.href);
   if (loc.view === 'inicio') url.searchParams.delete('vista');
   else url.searchParams.set('vista', loc.view);
@@ -65,7 +67,8 @@ function writeLocation(loc: Location, replace = false) {
   else url.searchParams.delete('sub');
   // Al cambiar de pestaña, un ancla de antes ya no vale (al reescribir un
   // enlace antiguo, sí: es adonde lleva).
-  if (!replace) url.hash = '';
+  if (hash) url.hash = hash;
+  else if (!replace) url.hash = '';
 
   url.searchParams.delete('mas');
   window.history[replace ? 'replaceState' : 'pushState']({ ...loc }, '', url);
@@ -144,7 +147,7 @@ export function destinoEscritorio(
   subAnalisis: AnalisisSubview = 'mercado',
 ): string | null {
   if (hash.length > 1) return decodeURIComponent(hash.slice(1));
-  if (view === 'ciclos') return sub === 'altseason' ? 'zona-altseason' : sub === 'comparativa' ? 'zona-comparativa' : 'zona-ciclos';
+  if (view === 'ciclos') return sub === 'altseason' ? 'zona-altseason' : 'zona-ciclos';
   if (view === 'analisis') return subAnalisis === 'onchain' ? 'zona-onchain' : subAnalisis === 'macro' ? 'zona-macro' : 'zona-analisis';
   if (view === 'temperatura') return 'zona-temperatura';
   return null;
@@ -159,6 +162,12 @@ export function useAppNavigation() {
     const vista = params.get('vista');
     if (params.has('mas') || vista === 'precio' || vista === 'mas' || vista === 'oportunidad') {
       writeLocation(initial, true);
+    }
+    // La subpestaña Comparativa ya no existe: sus dos cuadros van al final de
+    // Ciclo BTC. Un enlace antiguo lleva allí.
+    if (vista === 'ciclos' && params.get('sub') === 'comparativa') {
+      writeLocation(initial, true, ANCLA_COMPARATIVA);
+      scrollToAnchor(ANCLA_COMPARATIVA);
     }
 
     // El botón atrás del navegador debe recorrer también los subapartados.

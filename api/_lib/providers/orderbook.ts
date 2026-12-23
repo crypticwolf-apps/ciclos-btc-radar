@@ -32,6 +32,9 @@ export interface OrderBookPressure {
   /** Diferencia entre la mejor venta y la mejor compra, en USD. */
   spread: number;
   spreadPct: number;
+  /** Mejor compra y mejor venta del libro, en USD. */
+  bestBid: number;
+  bestAsk: number;
   /** Proveedor que sirvió el libro, para poder atribuirlo. */
   source: string;
 }
@@ -81,6 +84,8 @@ function measure(bids: Levels, asks: Levels, source: string): OrderBookPressure 
     askVolume: Number(askVolume.toFixed(3)),
     spread: Number(spread.toFixed(2)),
     spreadPct: mid > 0 ? Number(((spread / mid) * 100).toFixed(4)) : 0,
+    bestBid: Number(bestBid.toFixed(2)),
+    bestAsk: Number(bestAsk.toFixed(2)),
     source,
   };
 }
@@ -115,7 +120,7 @@ async function fromBybit(): Promise<OrderBookPressure> {
 
 export async function getOrderBookPressure(): Promise<ProviderResult<OrderBookPressure>> {
   const r = await swr<OrderBookPressure>(
-    'orderbook:v1',
+    'orderbook:v2',
     { ttlMs: 5_000, staleMs: 5 * 60_000 },
     async () => {
       const errors: string[] = [];

@@ -25,6 +25,8 @@ export function MarketPressureCard({ vivo = true }: { vivo?: boolean } = {}) {
   // El spread instantáneo llega por WebSocket; el del libro, por REST.
   const spread = spot.book?.spread ?? data?.spread ?? null;
   const spreadPct = spot.book?.spreadPct ?? data?.spreadPct ?? null;
+  const mejorCompra = spot.book?.bidPrice ?? data?.bestBid ?? null;
+  const mejorVenta = spot.book?.askPrice ?? data?.bestAsk ?? null;
 
   return (
     <CollapsibleCard
@@ -106,9 +108,10 @@ export function MarketPressureCard({ vivo = true }: { vivo?: boolean } = {}) {
             />
             <Tile
               label="Mejor compra"
-              value={spot.book ? formatFromUsd(spot.book.bidPrice) : '—'}
+              // En directo (Binance); si ese canal no abre, la del libro que lee el servidor.
+              value={mejorCompra != null ? formatFromUsd(mejorCompra) : '—'}
               tone="bull"
-              hint={spot.book ? `Venta ${formatFromUsd(spot.book.askPrice)}` : undefined}
+              hint={mejorVenta != null ? `Venta ${formatFromUsd(mejorVenta)}` : undefined}
               className="col-span-2 sm:col-span-1"
             />
           </div>

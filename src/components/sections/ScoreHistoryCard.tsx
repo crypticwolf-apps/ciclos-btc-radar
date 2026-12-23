@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Bitcoin } from 'lucide-react';
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { diasTemperatura, hayTemperatura, useScoreHistory, type PhaseHistory } from '@/hooks/useScoreHistory';
 import { CollapsibleCard } from '@/components/ui/Collapsible';
@@ -308,21 +309,36 @@ function ScoreCard({ days, bloquesHoy }: { days: DailySnapshot[]; bloquesHoy: Op
   );
 }
 
+/** El color del precio de BTC superpuesto, el mismo que en el histórico macro. */
+const AZUL_BTC = '#38bdf8';
+
 function ScoreBody({ days, bloquesHoy }: { days: DailySnapshot[]; bloquesHoy: OpportunityScore['bloques'] | null }) {
   const [rango, setRango] = useState<RangoTemperatura>('365');
+  // El precio de BTC encima, de serie: la temperatura se lee frente a él.
+  const [conBtc, setConBtc] = useState(true);
+  const { formatFromUsd, formatCompactFromUsd } = useCurrency();
   const last = days[days.length - 1]!;
   const vista = days.slice(-Number(rango));
   // Una línea no necesita más de ~400 puntos.
   const paso = Math.max(1, Math.ceil(vista.length / 400));
   const puntos = vista
     .filter((_, i) => i % paso === 0 || i === vista.length - 1)
-    .map((d) => ({ ...d, riesgo: riesgoDe(d.score), fecha: vista.length > 120 ? mesAño(d.day) : corto(d.day) }));
+    .map((d) => ({
+      ...d,
+      riesgo: riesgoDe(d.score),
+      // En escala logarítmica, un 0 no se puede dibujar: sin dato.
+      precio: d.precio != null && d.precio > 0 ? d.precio : null,
+      fecha: vista.length > 120 ? mesAño(d.day) : corto(d.day),
+    }));
   // Cambio en lectura de riesgo: subir es a peor. Sin los bloques de hoy, el
   // cambio simple entre los dos puntos.
   const cambio = (dias: number) => {
     const c = bloquesHoy ? cambioComparable(days, bloquesHoy, dias) : cambioComparable(days, [], dias);
     return c == null ? null : -c;
   };
+  // Sin precio en el tramo (sin la serie de la fase), ni botón ni línea.
+  const hayPrecio = puntos.filter((p) => p.precio != null && p.precio > 0).length >= 2;
+  const verBtc = conBtc && hayPrecio;
 
   return (
     <div className="space-y-3">
@@ -332,13 +348,31 @@ function ScoreBody({ days, bloquesHoy }: { days: DailySnapshot[]; bloquesHoy: Op
         <Delta etiqueta="vs 30 días" cambio={cambio(30)} />
       </div>
 
-      {days.length > 90 && (
-        <SegmentedControl options={RANGOS_TEMPERATURA.filter((r) => r.value === '90' || days.length > Number(r.value) / 2)} value={rango} onChange={setRango} size="sm" />
+      {(days.length > 90 || hayPrecio) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {days.length > 90 && (
+            <SegmentedControl options={RANGOS_TEMPERATURA.filter((r) => r.value === '90' || days.length > Number(r.value) / 2)} value={rango} onChange={setRango} size="sm" />
+          )}
+          {hayPrecio && (
+            <button
+              type="button"
+              aria-pressed={conBtc}
+              onClick={() => setConBtc((v) => !v)}
+              className={cx(
+                'liquid-action inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-xs font-bold transition-colors',
+                conBtc ? '!text-sky-600 dark:!text-sky-300' : 'text-secondary',
+              )}
+            >
+              <Bitcoin size={15} aria-hidden="true" />
+              Precio de BTC
+            </button>
+          )}
+        </div>
       )}
 
       <div data-crece className="h-48 sm:h-60">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={puntos} margin={{ top: 12, right: 8, left: -6, bottom: 0 }}>
+          <LineChart data={puntos} margin={{ top: 12, right: verBtc ? 0 : 8, left: -6, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--grid-line)" />
             <XAxis dataKey="fecha" stroke="var(--text-muted)" tick={{ fill: 'var(--text-muted)', fontSize: 10 }} minTickGap={24} />
             <YAxis domain={[0, 100]} ticks={[0, 35, 50, 65, 100]} stroke="var(--text-muted)" tick={{ fill: 'var(--text-muted)', fontSize: 10 }} width={36} />
@@ -357,6 +391,11 @@ function ScoreBody({ days, bloquesHoy }: { days: DailySnapshot[]; bloquesHoy: Op
                         <p className="font-bold" style={{ color: scoreColor(s.score) }}>
                           {s.riesgo} · {scoreLabel(s.score)}
                         </p>
+                        {verBtc && s.precio != null && (
+                          <p className="font-mono font-semibold" style={{ color: AZUL_BTC }}>
+                            BTC {formatFromUsd(s.precio)}
+                          </p>
+                        )}
                         {fase && <p style={{ color: fase.color }}>Fase: {fase.nombre}</p>}
                         <p className="text-muted">
                           {s.reconstruido ? `Con ${s.cobertura}% del peso (bloques con historia)` : `Confianza ${s.confianza}`}
@@ -367,6 +406,33 @@ function ScoreBody({ days, bloquesHoy }: { days: DailySnapshot[]; bloquesHoy: Op
                 />
               }
             />
+            {/* El precio, debajo de la temperatura y más fino: acompaña, no tapa. */}
+            {verBtc && (
+              <>
+                <YAxis
+                  yAxisId="btc"
+                  orientation="right"
+                  scale="log"
+                  domain={['auto', 'auto']}
+                  width={48}
+                  tickFormatter={(v) => formatCompactFromUsd(Number(v), { maximumFractionDigits: 0 })}
+                  stroke={AZUL_BTC}
+                  tick={{ fill: AZUL_BTC, fontSize: 10 }}
+                />
+                <Line
+                  yAxisId="btc"
+                  type="monotone"
+                  dataKey="precio"
+                  name="Precio de BTC"
+                  stroke={AZUL_BTC}
+                  strokeOpacity={0.85}
+                  strokeWidth={1.5}
+                  dot={false}
+                  connectNulls
+                  isAnimationActive={false}
+                />
+              </>
+            )}
             <Line
               type="monotone"
               dataKey="riesgo"

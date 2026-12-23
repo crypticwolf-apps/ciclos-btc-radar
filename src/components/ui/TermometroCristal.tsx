@@ -106,7 +106,7 @@ const VIDRIO = `M ${CUELLO} ${CY - 16} H 308 A 16 16 0 0 1 308 ${CY + 16} H ${CU
 export const posicion = (s: number) => X0 + (limitarScore(s) / 100) * (X1 - X0);
 
 /** Colores de un tramo como variables CSS: index.css usa el claro en tema oscuro y el oscuro en claro. */
-const varsDe = (t: Tramo) => ({ '--tc-color': t.color, '--tc-claro': t.claro, '--tc-oscuro': t.oscuro }) as CSSProperties;
+export const varsDe = (t: Tramo) => ({ '--tc-color': t.color, '--tc-claro': t.claro, '--tc-oscuro': t.oscuro }) as CSSProperties;
 
 /** Número con relieve (capas de sombra que lo extruyen) y halo del color del tramo. */
 function NumeroNeon({ valor }: { valor: number }) {

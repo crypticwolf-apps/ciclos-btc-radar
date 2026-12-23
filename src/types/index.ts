@@ -303,7 +303,7 @@ export type TimeRange = '1M' | '3M' | '6M' | 'YTD' | '1Y' | 'ciclo' | 'historico
 export type PrimaryView = 'inicio' | 'ciclos' | 'temperatura' | 'analisis' | 'ajustes';
 
 /** Subapartados DENTRO de la pestaña Ciclos. Altseason vive aquí, no en Análisis. */
-export type CyclesSubview = 'bitcoin' | 'altseason' | 'comparativa';
+export type CyclesSubview = 'bitcoin' | 'altseason';
 /** Subapartados de Análisis en el móvil. */
 export type AnalisisSubview = 'mercado' | 'onchain' | 'macro';
 

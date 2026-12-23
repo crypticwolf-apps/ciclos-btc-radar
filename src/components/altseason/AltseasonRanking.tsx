@@ -11,9 +11,11 @@ import { priceFractionDigits } from '@/lib/currency';
 // =============================================================================
 // Ranking de altcoins.
 //
-// En móvil son TARJETAS (nunca una tabla con scroll horizontal) y en escritorio
-// una tabla normal. Se muestran pocas de entrada y hay un botón «Ver más»: así
-// la vista no se hace interminable ni necesita contenedores con scroll propio.
+// Una tabla compacta: en el móvil, con las columnas que caben sin desplazamiento
+// lateral (moneda, precio, 7 y 30 días y «vs BTC»; la fuerza, un punto de
+// color); en escritorio, todas. Se muestran pocas de entrada y hay un botón
+// «Ver las N»: así la vista no se hace interminable ni necesita contenedores
+// con scroll propio.
 //
 // EN VIVO: las filas llegan ya rehechas con el último precio (cada 5 s, ver
 // hooks/useLiveAltseason): precio, capitalización, 7/30/90 días, «vs BTC» y
@@ -35,13 +37,20 @@ const INITIAL = 10;
 
 const EXCHANGE: Record<string, string> = { binance: 'Binance', okx: 'OKX', bybit: 'Bybit' };
 
+const FUERZAS = [
+  { label: 'Fuerte', tone: 'text-bull' },
+  { label: 'Mejorando', tone: 'text-btc' },
+  { label: 'Neutral', tone: 'text-muted' },
+  { label: 'Débil', tone: 'text-bear' },
+] as const;
+
 /** Etiqueta de fortaleza a partir de las medias móviles y el resultado vs BTC. */
-function strength(row: AltcoinRow): { label: string; tone: string } {
+function strength(row: AltcoinRow): (typeof FUERZAS)[number] {
   const above = [row.aboveSma20, row.aboveSma50, row.aboveSma200].filter(Boolean).length;
-  if (row.beatsBtc && above >= 2) return { label: 'Fuerte', tone: 'text-bull' };
-  if (row.beatsBtc) return { label: 'Mejorando', tone: 'text-btc' };
-  if (above === 0) return { label: 'Débil', tone: 'text-bear' };
-  return { label: 'Neutral', tone: 'text-muted' };
+  if (row.beatsBtc && above >= 2) return FUERZAS[0];
+  if (row.beatsBtc) return FUERZAS[1];
+  if (above === 0) return FUERZAS[3];
+  return FUERZAS[2];
 }
 
 export function AltseasonRanking({
@@ -121,97 +130,73 @@ export function AltseasonRanking({
         />
       </div>
 
-      {/* Móvil y tablet: tarjetas */}
-      <ul className="space-y-2 lg:hidden">
-        {visible.map((r, i) => {
-          const s = strength(r);
-          return (
-            <li key={r.symbol} className="liquid-subcard rounded-xl p-3">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="flex min-w-0 items-baseline gap-1.5">
-                  <span className="shrink-0 font-mono text-[10px] text-muted">
-                    {sorted.indexOf(r) + 1}
+      {/* Una tabla compacta, también en el móvil (sin desplazamiento lateral):
+          allí, la moneda con su fuerza (el punto de color), el precio, 7 y 30
+          días (90 al ordenar por 90) y «vs BTC»; en escritorio, además, la
+          capitalización, los 90 días y la fuerza con su nombre. */}
+      <table className="w-full table-fixed text-sm">
+        <caption className="sr-only">
+          Ranking de altcoins por capitalización y rendimiento frente a Bitcoin
+        </caption>
+        <thead>
+          <tr className="border-b border-white/10 text-left text-[11px] text-muted lg:text-xs">
+            <th scope="col" className="hidden w-[5%] py-2 lg:table-cell">#</th>
+            <th scope="col" className="w-[31%] py-2 lg:w-[19%]">Moneda</th>
+            <th scope="col" className="w-[22%] py-2 text-right lg:w-[13%]">Precio</th>
+            <th scope="col" className="hidden w-[12%] py-2 text-right lg:table-cell">Cap.</th>
+            <th scope="col" className="w-[15%] py-2 text-right lg:w-[10%]">7 d</th>
+            <th scope="col" className={cx('w-[15%] py-2 text-right lg:w-[10%]', sort === 'change90d' && 'hidden lg:table-cell')}>
+              30 d
+            </th>
+            <th scope="col" className={cx('w-[15%] py-2 text-right lg:w-[10%]', sort !== 'change90d' && 'hidden lg:table-cell')}>
+              90 d
+            </th>
+            <th scope="col" className="w-[17%] py-2 text-right lg:w-[10%]">vs BTC</th>
+            <th scope="col" className="hidden w-[11%] py-2 text-right lg:table-cell">Fuerza</th>
+          </tr>
+        </thead>
+        <tbody>
+          {visible.map((r, i) => {
+            const s = strength(r);
+            return (
+              <tr key={r.symbol} className="border-b border-white/5 last:border-b-0">
+                <td className="hidden py-1.5 font-mono text-xs text-muted lg:table-cell">{i + 1}</td>
+                <th scope="row" className="py-2 pr-1 text-left font-medium text-primary lg:py-1.5">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    {/* La fuerza, en el móvil: un punto de su color (el nombre, en la leyenda de debajo). */}
+                    <span className={cx('h-2 w-2 shrink-0 rounded-full bg-current lg:hidden', s.tone)} title={s.label} aria-hidden="true" />
+                    <span className="sr-only lg:hidden">{`${i + 1}. `}</span>
+                    <span className="truncate text-[13px] font-bold lg:text-sm lg:font-medium">{r.symbol}</span>
+                    <span className="sr-only lg:hidden">{`, ${s.label}`}</span>
                   </span>
-                  <span className="truncate text-sm font-bold text-primary">{r.symbol}</span>
-                  <span className="truncate text-[11px] text-muted">{r.name}</span>
-                </span>
-                <span className={cx('shrink-0 text-[10px] font-semibold', s.tone)}>{s.label}</span>
-              </div>
+                  <span className="block truncate text-[10px] font-normal text-muted">{r.name}</span>
+                </th>
+                <td className="py-2 text-right font-mono text-[11px] text-secondary lg:py-1.5 lg:text-sm">
+                  {precio(r.priceUsd)}
+                </td>
+                <td className="hidden py-1.5 text-right font-mono text-xs text-muted lg:table-cell">
+                  {formatCompactFromUsd(r.marketCapUsd)}
+                </td>
+                <Td value={r.change7d} />
+                <Td value={r.change30d} className={sort === 'change90d' ? 'hidden lg:table-cell' : undefined} />
+                <Td value={r.change90d} className={sort !== 'change90d' ? 'hidden lg:table-cell' : undefined} />
+                <Td value={r.vsBtc90d} bold />
+                <td className={cx('hidden py-1.5 text-right text-xs font-semibold lg:table-cell', s.tone)}>{s.label}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
 
-              <div className="mt-2 grid grid-cols-4 gap-1.5 text-center">
-                <Cell label="Precio" value={precio(r.priceUsd)} />
-                <Cell label="7 d" value={r.change7d} pct />
-                <Cell label="30 d" value={r.change30d} pct />
-                <Cell label="90 d" value={r.change90d} pct />
-              </div>
-
-              <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] text-muted">
-                <span className="truncate">Cap. {formatCompactFromUsd(r.marketCapUsd)}</span>
-                <span
-                  className={cx(
-                    'shrink-0 font-mono font-bold',
-                    (r.vsBtc90d ?? 0) >= 0 ? 'text-bull' : 'text-bear',
-                  )}
-                >
-                  {r.vsBtc90d == null ? '—' : `${formatPercent(r.vsBtc90d)} vs BTC`}
-                </span>
-              </div>
-              {i === 0 && null}
-            </li>
-          );
-        })}
-      </ul>
-
-      {/* Escritorio: tabla */}
-      <div className="hidden lg:block">
-        <table className="w-full table-fixed text-sm">
-          <caption className="sr-only">
-            Ranking de altcoins por capitalización y rendimiento frente a Bitcoin
-          </caption>
-          <thead>
-            <tr className="border-b border-white/10 text-left text-xs text-muted">
-              <th scope="col" className="w-[6%] py-2">#</th>
-              <th scope="col" className="w-[22%] py-2">Activo</th>
-              <th scope="col" className="w-[14%] py-2 text-right">Precio</th>
-              <th scope="col" className="w-[13%] py-2 text-right">Cap.</th>
-              <th scope="col" className="w-[10%] py-2 text-right">7 d</th>
-              <th scope="col" className="w-[10%] py-2 text-right">30 d</th>
-              <th scope="col" className="w-[10%] py-2 text-right">90 d</th>
-              <th scope="col" className="w-[10%] py-2 text-right">vs BTC</th>
-              <th scope="col" className="w-[10%] py-2 text-right">Fuerza</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((r) => {
-              const s = strength(r);
-              return (
-                <tr key={r.symbol} className="border-b border-white/5">
-                  <td className="py-2.5 font-mono text-xs text-muted">{sorted.indexOf(r) + 1}</td>
-                  <th scope="row" className="py-2.5 text-left font-medium text-primary">
-                    {r.symbol}
-                    <span className="block truncate text-[10px] font-normal text-muted">
-                      {r.name}
-                    </span>
-                  </th>
-                  <td className="py-2.5 text-right font-mono text-secondary">
-                    {precio(r.priceUsd)}
-                  </td>
-                  <td className="py-2.5 text-right font-mono text-xs text-muted">
-                    {formatCompactFromUsd(r.marketCapUsd)}
-                  </td>
-                  <Td value={r.change7d} />
-                  <Td value={r.change30d} />
-                  <Td value={r.change90d} />
-                  <Td value={r.vsBtc90d} bold />
-                  <td className={cx('py-2.5 text-right text-xs font-semibold', s.tone)}>
-                    {s.label}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      {/* Qué es cada punto de color (solo en el móvil: en escritorio va su nombre). */}
+      <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-muted lg:hidden" aria-hidden="true">
+        {FUERZAS.map((f) => (
+          <span key={f.label} className="inline-flex items-center gap-1">
+            <span className={cx('h-2 w-2 rounded-full bg-current', f.tone)} />
+            {f.label}
+          </span>
+        ))}
+      </p>
 
       {sorted.length > INITIAL && (
         <button
@@ -231,30 +216,14 @@ export function AltseasonRanking({
   );
 }
 
-function Cell({ label, value, pct }: { label: string; value: string | number | null; pct?: boolean }) {
-  const num = typeof value === 'number' ? value : null;
-  return (
-    <span className="min-w-0">
-      <span className="block text-[9px] leading-tight text-muted">{label}</span>
-      <span
-        className={cx(
-          'block truncate font-mono text-[11px] font-bold',
-          pct && num != null ? (num >= 0 ? 'text-bull' : 'text-bear') : 'text-secondary',
-        )}
-      >
-        {value == null ? '—' : pct && num != null ? formatPercent(num) : String(value)}
-      </span>
-    </span>
-  );
-}
-
-function Td({ value, bold }: { value: number | null; bold?: boolean }) {
+function Td({ value, bold, className }: { value: number | null; bold?: boolean; className?: string }) {
   return (
     <td
       className={cx(
-        'py-2.5 text-right font-mono text-xs',
+        'py-2 text-right font-mono text-[11px] lg:py-1.5 lg:text-xs',
         value == null ? 'text-muted' : value >= 0 ? 'text-bull' : 'text-bear',
         bold && 'font-bold',
+        className,
       )}
     >
       {value == null ? '—' : formatPercent(value)}

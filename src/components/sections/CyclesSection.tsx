@@ -9,7 +9,7 @@ import { SegmentedControl } from '@/components/ui/Controls';
 import { HalvingCountdown } from '@/components/ui/HalvingCountdown';
 import { ChartTooltip } from '@/components/charts/ChartTooltip';
 import { FaseActualCard } from './FaseActualCard';
-import { Columnas } from '@/components/layout/Columnas';
+import { Columnas, type ItemColumna } from '@/components/layout/Columnas';
 import { fechaEs } from '@/lib/intl';
 
 /**
@@ -17,7 +17,16 @@ import { fechaEs } from '@/lib/intl';
  * primera (la pone CyclesView). En escritorio estos cuadros van sueltos en la
  * hoja única (views/HojaEscritorio).
  */
-export function CyclesSection({ data, precio }: { data: MarketData; precio?: ReactNode }) {
+export function CyclesSection({
+  data,
+  precio,
+  comparativa = [],
+}: {
+  data: MarketData;
+  precio?: ReactNode;
+  /** La comparativa de ciclos, al final: dónde está cada ciclo y en el mismo punto. */
+  comparativa?: ItemColumna[];
+}) {
   return (
     <Columnas
       items={[
@@ -34,6 +43,7 @@ export function CyclesSection({ data, precio }: { data: MarketData; precio?: Rea
         },
         { clave: 'halvings', nodo: <HistoricoHalvingsCard data={data} /> },
         { clave: 'fase', nodo: <FaseActualCard fase={data.fase} /> },
+        ...comparativa,
       ]}
     />
   );

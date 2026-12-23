@@ -1,13 +1,14 @@
 import { memo } from 'react';
+import { ChevronDown } from 'lucide-react';
 import type { LivePrices, PollState } from '@/hooks/useRealtime';
 import { useLiveAltseason } from '@/hooks/useLiveAltseason';
 import { useEnVista } from '@/hooks/useEnVista';
-import { CollapsibleCard } from '@/components/ui/Collapsible';
+import { CollapsibleCard, useTarjetasFijas } from '@/components/ui/Collapsible';
 import { Skeleton } from '@/components/ui/LoadingSkeleton';
 import { FreshnessTag } from '@/components/ui/FreshnessTag';
 import { AltseasonGauge } from './AltseasonGauge';
 import type { AltseasonResponse } from '@/types/altseason';
-import { cx } from '@/lib/format';
+import { cx, formatDateTimeMadrid, formatNumberEs } from '@/lib/format';
 import { CuadroNoDisponible } from '@/components/ui/CuadroNoDisponible';
 
 // El marcador del Altseason Score, aparte del resto de la vista (que arrastra la
@@ -115,7 +116,77 @@ export function SummaryCard({
         <Mini label="Cobertura" value={`${result.coverage}%`} hint={`${result.componentsAvailable}/${result.componentsTotal} métricas`} />
         <Mini label="Analizadas" value={String(metrics.analyzedCount)} hint={`${data.excludedCount} excluidas`} />
       </div>
+
+      {/* De qué sale el número: antes, un cuadro aparte al final de la pantalla. */}
+      <ComponentesScore data={data} />
     </CollapsibleCard>
+  );
+}
+
+/**
+ * Los componentes del score (peso efectivo y valor de cada métrica), dentro del
+ * propio marcador. En el móvil, una sección cerrada que se abre al tocarla; en
+ * escritorio, fija y abierta, como todo en la hoja.
+ */
+function ComponentesScore({ data }: { data: AltseasonResponse }) {
+  const { result } = data;
+  const fija = useTarjetasFijas();
+  const Caja = fija ? 'div' : 'details';
+  const Cabecera = fija ? 'div' : 'summary';
+
+  return (
+    <Caja className="group mt-4 border-t border-white/10 pt-3">
+      <Cabecera
+        className={cx(
+          'flex list-none items-center gap-2 [&::-webkit-details-marker]:hidden',
+          !fija && 'min-h-11 cursor-pointer',
+        )}
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-bold text-primary">Componentes del score</span>
+          <span className="block text-[11px] text-muted">
+            Peso efectivo y valor actual de las {result.components.length} métricas
+          </span>
+        </span>
+        {!fija && (
+          <ChevronDown size={16} className="shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden="true" />
+        )}
+      </Cabecera>
+      <div className="mt-2 space-y-3">
+        <ul className="space-y-1.5">
+          {result.components.map((c) => (
+            <li
+              key={c.label}
+              className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-2"
+            >
+              <span className="min-w-0 flex-1 truncate text-xs font-semibold text-primary">{c.label}</span>
+              <span className="shrink-0 font-mono text-[11px] text-btc">{c.effectiveWeight}%</span>
+              <span className="w-full font-mono text-[11px] text-secondary">
+                {c.score == null ? 'sin dato' : `${c.rawValue} → ${c.score}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        {result.penalties.length > 0 && (
+          <p className="text-[11px] leading-relaxed text-bear">
+            Penalizaciones aplicadas: {result.penalties.map((p) => `${p.reason} (−${p.points})`).join('; ')}
+          </p>
+        )}
+
+        {result.missing.length > 0 && (
+          <p className="text-[11px] leading-relaxed text-muted">
+            Sin datos ahora mismo: {result.missing.join(', ')}. Su peso se ha repartido entre los componentes
+            disponibles.
+          </p>
+        )}
+
+        <p className="text-[11px] text-muted">
+          Analizadas {data.metrics.analyzedCount} altcoins de {formatNumberEs(data.universeSize)} elegibles ·{' '}
+          {data.excludedCount} excluidas · última actualización {formatDateTimeMadrid(data.observedAt)}.
+        </p>
+      </div>
+    </Caja>
   );
 }
 

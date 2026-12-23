@@ -7,7 +7,8 @@ import { cx, formatGainPct, formatNumberEs, formatPercent } from '@/lib/format';
 import { fechaEs } from '@/lib/intl';
 
 // =============================================================================
-// Ciclos → Comparativa.
+// La comparativa de ciclos, al final de Ciclos → Ciclo BTC (antes, una
+// subpestaña propia; en escritorio, al final del bloque del ciclo de Bitcoin).
 //
 // Solo lo que NO está en otra pantalla:
 //   1. Dónde está cada ciclo — Bitcoin en el rango de su ciclo y las altcoins
@@ -16,20 +17,11 @@ import { fechaEs } from '@/lib/intl';
 //   2. El ciclo actual frente a los anteriores en el MISMO punto: a los días
 //      que lleva el último halving, cómo iba cada ciclo.
 //
-// Antes esta pantalla repetía los días al halving y la caída desde el máximo
+// Antes era una pantalla aparte que repetía los días al halving y la caída desde el máximo
 // (ya en Ciclo BTC y Análisis), las seis cifras de Altseason, y una lista de
 // rendimientos suelo → techo idéntica al histórico de halvings. La explicación
 // de por qué comparar los dos relojes está en Ajustes → Información.
 // =============================================================================
-
-export function CyclesComparisonView({ data }: { data: MarketData }) {
-  return (
-    <div className="space-y-3 sm:space-y-4">
-      <DondeEstaCadaCicloCard data={data} />
-      <SamePointCard data={data} />
-    </div>
-  );
-}
 
 /**
  * Bitcoin en el rango de su ciclo y las altcoins en su rotación. `vivo`: pide

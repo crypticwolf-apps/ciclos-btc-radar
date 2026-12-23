@@ -11,7 +11,7 @@ import { Columnas } from '@/components/layout/Columnas';
 import { CategoriesCard } from './CategoriesCard';
 import { AltseasonBreadthChart } from './AltseasonBreadthChart';
 import type { AltseasonResponse } from '@/types/altseason';
-import { cx, formatDateTimeMadrid, formatNumberEs, formatPercent } from '@/lib/format';
+import { cx, formatNumberEs, formatPercent } from '@/lib/format';
 
 // =============================================================================
 // Ciclos → Altseason.
@@ -49,7 +49,6 @@ export function AltseasonView() {
         { clave: 'categorias', nodo: <CategoriesCard /> },
         { clave: 'amplitud', nodo: <AltseasonBreadthChart points={data.breadthHistory} /> },
         { clave: 'ranking', nodo: <AltseasonRanking rows={data.ranking} live={prices} /> },
-        { clave: 'componentes', nodo: <ComponentsCard data={data} /> },
       ]}
     />
   );
@@ -61,8 +60,7 @@ export type ParteAltseason =
   | 'metricas'
   | 'categorias'
   | 'amplitud'
-  | 'ranking'
-  | 'componentes';
+  | 'ranking';
 
 /** Lo que mide cada cuadro cargado: mientras carga, su hueco ocupa lo mismo. */
 const ALTO_CARGANDO: Record<ParteAltseason, string> = {
@@ -72,7 +70,6 @@ const ALTO_CARGANDO: Record<ParteAltseason, string> = {
   categorias: 'h-[886px]',
   amplitud: 'h-[570px]',
   ranking: 'h-[937px]',
-  componentes: 'h-[590px]',
 };
 
 /**
@@ -93,8 +90,7 @@ export function CuadroAltseason({ parte }: { parte: ParteAltseason }) {
   else if (parte === 'metricas') contenido = <MetricsCard data={data} />;
   else if (parte === 'categorias') contenido = <CategoriesCard />;
   else if (parte === 'amplitud') contenido = <AltseasonBreadthChart points={data.breadthHistory} />;
-  else if (parte === 'ranking') contenido = <AltseasonRanking rows={data.ranking} live={prices} />;
-  else contenido = <ComponentsCard data={data} />;
+  else contenido = <AltseasonRanking rows={data.ranking} live={prices} />;
 
   // El contenedor existe siempre, para que el observador de visibilidad tenga
   // algo que mirar desde el primer momento.
@@ -300,61 +296,3 @@ function Breadth({ label, pct }: { label: string; pct: number | null }) {
 }
 
 // --- Componentes ------------------------------------------------------------
-
-/**
- * Desglose del score: qué peso ha tenido cada componente y con qué valor. Solo
- * datos; qué mide cada uno, con qué rango se normaliza y qué se excluye está en
- * Ajustes → Información.
- */
-function ComponentsCard({ data }: { data: AltseasonResponse }) {
-  const { result } = data;
-
-  return (
-    <CollapsibleCard
-      title="Componentes del score"
-      subtitle="Peso efectivo y valor actual"
-      titleClassName="text-primary"
-    >
-      <div className="space-y-3">
-        <ul className="space-y-1.5">
-          {result.components.map((c) => (
-            <li
-              key={c.label}
-              className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-2"
-            >
-              <span className="min-w-0 flex-1 truncate text-xs font-semibold text-primary">
-                {c.label}
-              </span>
-              <span className="shrink-0 font-mono text-[11px] text-btc">
-                {c.effectiveWeight}%
-              </span>
-              <span className="w-full font-mono text-[11px] text-secondary">
-                {c.score == null ? 'sin dato' : `${c.rawValue} → ${c.score}`}
-              </span>
-            </li>
-          ))}
-        </ul>
-
-        {result.penalties.length > 0 && (
-          <p className="text-[11px] leading-relaxed text-bear">
-            Penalizaciones aplicadas:{' '}
-            {result.penalties.map((p) => `${p.reason} (−${p.points})`).join('; ')}
-          </p>
-        )}
-
-        {result.missing.length > 0 && (
-          <p className="text-[11px] leading-relaxed text-muted">
-            Sin datos ahora mismo: {result.missing.join(', ')}. Su peso se ha repartido entre los
-            componentes disponibles.
-          </p>
-        )}
-
-        <p className="text-[11px] text-muted">
-          Analizadas {data.metrics.analyzedCount} altcoins de {formatNumberEs(data.universeSize)}{' '}
-          elegibles · {data.excludedCount} excluidas · última actualización{' '}
-          {formatDateTimeMadrid(data.observedAt)}.
-        </p>
-      </div>
-    </CollapsibleCard>
-  );
-}

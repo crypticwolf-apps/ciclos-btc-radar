@@ -14,7 +14,7 @@ import { metaFromCache, type ProviderResult } from '../respond.js';
 //
 // Cobertura por proveedor (lo que no llega queda a null, nunca inventado):
 //   Binance → todo
-//   OKX     → todo salvo el precio índice
+//   OKX     → todo
 //   Bybit   → todo en una sola llamada salvo long/short, taker y la variación
 //             del interés abierto
 // =============================================================================
@@ -147,7 +147,7 @@ async function fromOkx(): Promise<DerivativesData> {
   const get = <T>(path: string) =>
     fetchJson<OkxList<T>>(`${O}${path}`, { provider: 'okx:derivs', timeoutMs: 9000, retries: 0 });
 
-  const [funding, oi, oiHist, lsr, taker] = await Promise.allSettled([
+  const [funding, oi, oiHist, lsr, taker, mark, index] = await Promise.allSettled([
     get<{ fundingRate: string; nextFundingTime: string }>(
       '/public/funding-rate?instId=BTC-USDT-SWAP',
     ),
@@ -155,6 +155,9 @@ async function fromOkx(): Promise<DerivativesData> {
     get<string[]>('/rubik/stat/contracts/open-interest-volume?ccy=BTC&period=1H'),
     get<string[]>('/rubik/stat/contracts/long-short-account-ratio?ccy=BTC&period=1H'),
     get<string[]>('/rubik/stat/taker-volume?ccy=BTC&instType=SPOT&period=1H'),
+    // El precio de marca y el índice van en sus propias rutas.
+    get<{ markPx: string }>('/public/mark-price?instType=SWAP&instId=BTC-USDT-SWAP'),
+    get<{ idxPx: string }>('/market/index-tickers?instId=BTC-USDT'),
   ]);
 
   const ok = <T>(r: PromiseSettledResult<OkxList<T>>): T[] | null =>
@@ -188,9 +191,8 @@ async function fromOkx(): Promise<DerivativesData> {
   return {
     fundingRate: f ? num(f.fundingRate) : null,
     nextFundingAt: f ? num(f.nextFundingTime) : null,
-    // OKX no expone el precio de marca en este endpoint público: queda null.
-    markPrice: null,
-    indexPrice: null,
+    markPrice: round(num(ok(mark)?.[0]?.markPx), 2),
+    indexPrice: round(num(ok(index)?.[0]?.idxPx), 2),
     openInterestBtc: o ? round(num(o.oiCcy), 1) : null,
     openInterestUsd: o && num(o.oiUsd) != null ? Math.round(num(o.oiUsd)!) : null,
     openInterestChange24hPct: round(change24h, 2),

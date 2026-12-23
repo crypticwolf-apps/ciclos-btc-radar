@@ -77,13 +77,13 @@ export function ZonasDetalle({ data }: { data: MarketData }) {
   ];
 
   const altseason: ItemColumna[] = [
-    { clave: 'altseason', alto: 404, grafico: 200, nodo: <AltseasonResumen /> },
+    // Con los componentes del score dentro.
+    { clave: 'altseason', alto: 830, grafico: 200, nodo: <AltseasonResumen /> },
     { clave: 'senales-favor', alto: 206, nodo: <CuadroAltseason parte="senales-favor" /> },
     { clave: 'senales-contra', alto: 206, nodo: <CuadroAltseason parte="senales-contra" /> },
     { clave: 'metricas', alto: 311, nodo: <CuadroAltseason parte="metricas" /> },
     { clave: 'categorias', alto: 886, nodo: <CuadroAltseason parte="categorias" /> },
     { clave: 'amplitud', alto: 570, grafico: 256, nodo: <CuadroAltseason parte="amplitud" /> },
-    { clave: 'componentes', alto: 578, nodo: <CuadroAltseason parte="componentes" /> },
     // Una tabla de nueve columnas: a todo el ancho y al final.
     { clave: 'ranking', alto: 937, ancho: true, alFinal: true, nodo: <CuadroAltseason parte="ranking" /> },
   ];

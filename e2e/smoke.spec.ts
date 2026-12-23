@@ -35,7 +35,8 @@ const PANTALLAS: { nombre: string; url: string; textos: string[] }[] = [
   { nombre: 'Inicio', url: '/', textos: ['Fase estimada del ciclo', 'Ver precio'] },
   { nombre: 'Ciclo BTC', url: '/?vista=ciclos', textos: ['Precio de Bitcoin', 'Fase actual', 'Histórico de halvings'] },
   { nombre: 'Altseason', url: '/?vista=ciclos&sub=altseason', textos: ['Altseason Score', 'Ranking de altcoins'] },
-  { nombre: 'Comparativa', url: '/?vista=ciclos&sub=comparativa', textos: ['Dónde está cada ciclo'] },
+  // La antigua subpestaña Comparativa: el enlace lleva a sus cuadros, al final de Ciclo BTC.
+  { nombre: 'Comparativa (enlace antiguo)', url: '/?vista=ciclos&sub=comparativa', textos: ['Dónde está cada ciclo', 'A la misma altura del ciclo'] },
   { nombre: 'Temperatura', url: '/?vista=temperatura', textos: ['Temperatura del mercado', 'La fase del ciclo, día a día'] },
   { nombre: 'Análisis · Mercado', url: '/?vista=analisis', textos: ['Presión del mercado', 'Fear & Greed Index'] },
   { nombre: 'Análisis · On-chain', url: '/?vista=analisis&sub=onchain', textos: ['Divergencia on-chain', 'Valoración del ciclo'] },
@@ -59,6 +60,17 @@ for (const tema of ['dark', 'light'] as const) {
     });
   }
 }
+
+test('Ciclos tiene dos subpestañas y la comparativa va al final de Ciclo BTC', async ({ page }) => {
+  const errores = await abrir(page, '/?vista=ciclos&sub=comparativa');
+  // El enlace antiguo se reescribe: Ciclo BTC, en sus cuadros de la comparativa.
+  await expect(page).toHaveURL(/vista=ciclos(?!.*sub=)/);
+  await expect(page).toHaveURL(/#zona-comparativa$/);
+  await expect(page.getByText('Dónde está cada ciclo').first()).toBeInViewport({ timeout: 10_000 });
+  const apartados = page.getByRole('navigation', { name: 'Apartados de Ciclos' }).getByRole('button');
+  await expect(apartados).toHaveText(['Ciclo BTC', 'Altseason']);
+  expect(errores).toEqual([]);
+});
 
 test('Inicio lleva al precio de Bitcoin y a la temperatura del mercado', async ({ page }) => {
   const errores = await abrir(page, '/');
@@ -335,10 +347,14 @@ test('en Ajustes, Información va al final y cerrada, con sus apartados por tema
 
 test('el desglose del score va de más a menos peso nominal', async ({ page }) => {
   await abrir(page, '/?vista=temperatura');
-  const filas = page.locator('details').filter({ hasText: 'Desglose por bloques' }).first().locator('details summary');
+  const filas = page.locator('details').filter({ hasText: 'Desglose por bloques' }).first().locator('details[data-peso-nominal]');
+  await expect(filas.first()).toBeVisible();
+  // Compactas: cerradas de serie, con la barra de riesgo y la nota a la vista.
+  expect(await filas.evaluateAll((fs) => fs.filter((f) => (f as HTMLDetailsElement).open).length)).toBe(0);
+  await filas.first().locator('summary').click();
   await expect(filas.first()).toContainText('nominal');
-  const pesos = await filas.allTextContents();
-  const nominal = pesos.map((t) => Number(t.match(/nominal (\d+)%/)?.[1] ?? NaN)).filter(Number.isFinite);
+  const nominal = (await filas.evaluateAll((fs) => fs.map((f) => Number((f as HTMLElement).dataset.pesoNominal))))
+    .filter(Number.isFinite);
   expect(nominal.length).toBeGreaterThan(1);
   expect(nominal).toEqual([...nominal].sort((a, b) => b - a));
 });
@@ -356,21 +372,23 @@ test('la amplitud enseña varios años y las altseasons anteriores', async ({ pa
 });
 
 test('todos los cuadros abren desplegados de serie, menos los de Ajustes', async ({ page }) => {
-  for (const url of ['/', '/?vista=ciclos', '/?vista=ciclos&sub=altseason', '/?vista=ciclos&sub=comparativa', '/?vista=temperatura', '/?vista=analisis', '/?vista=analisis&sub=onchain', '/?vista=analisis&sub=macro']) {
+  for (const url of ['/', '/?vista=ciclos', '/?vista=ciclos&sub=altseason', '/?vista=temperatura', '/?vista=analisis', '/?vista=analisis&sub=onchain', '/?vista=analisis&sub=macro']) {
     await abrir(page, url);
     // Inicio no tiene cuadros plegables; el resto, al menos uno.
     await expect(page.getByRole('navigation').first()).toBeVisible();
     await page.waitForTimeout(1500);
     for (let i = 0; i < 12; i++) await page.mouse.wheel(0, 1200);
     await page.waitForTimeout(500);
-    const cerrados = await page.locator('#view-content details:not([open]) > summary').allTextContents();
+    // Los cuadros (su <details> va justo dentro de la tarjeta); lo de dentro
+    // (las filas del desglose, los componentes del Altseason) puede ir cerrado.
+    const cerrados = await page.locator('#view-content .liquid-card > details:not([open]) > summary').allTextContents();
     expect(cerrados, `Plegados en ${url}`).toEqual([]);
   }
 });
 
 
 test('fuera de Inicio, todos los cuadros se pueden plegar', async ({ page }) => {
-  for (const url of ['/?vista=ciclos', '/?vista=ciclos&sub=altseason', '/?vista=ciclos&sub=comparativa', '/?vista=temperatura', '/?vista=analisis', '/?vista=analisis&sub=onchain', '/?vista=analisis&sub=macro', '/?vista=ajustes']) {
+  for (const url of ['/?vista=ciclos', '/?vista=ciclos&sub=altseason', '/?vista=temperatura', '/?vista=analisis', '/?vista=analisis&sub=onchain', '/?vista=analisis&sub=macro', '/?vista=ajustes']) {
     await abrir(page, url);
     await expect(page.getByRole('navigation').first()).toBeVisible();
     await page.waitForTimeout(1500);
@@ -505,4 +523,25 @@ test.describe('versión nueva publicada con la app abierta', () => {
     await expect(page.getByText('Fase estimada del ciclo')).toBeVisible();
     expect(errores.filter((e) => !/dynamically imported module|module script/i.test(e))).toEqual([]);
   });
+});
+
+test('en el móvil, deslizar hacia abajo desde arriba vuelve a pedir los datos', async ({ page }) => {
+  const errores = await abrir(page, '/');
+  await expect(page.getByText('Fase estimada del ciclo')).toBeVisible();
+  let pedidas = 0;
+  page.on('request', (r) => r.url().includes('/api/dashboard') && pedidas++);
+  // Un dedo que baja 240 px desde arriba del todo y suelta.
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+    const el = document.querySelector('#view-content')!;
+    const toque = (y: number) => new Touch({ identifier: 1, target: el, clientX: 200, clientY: y });
+    el.dispatchEvent(new TouchEvent('touchstart', { touches: [toque(120)], bubbles: true }));
+    for (let y = 130; y <= 360; y += 20) el.dispatchEvent(new TouchEvent('touchmove', { touches: [toque(y)], bubbles: true }));
+    el.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [toque(360)], bubbles: true }));
+  });
+  await expect(page.locator('[data-deslizar] svg')).toHaveClass(/animate-spin/);
+  await expect.poll(() => pedidas, { timeout: 10_000 }).toBeGreaterThan(0);
+  // Sin recargar la página: lo dibujado sigue ahí.
+  await expect(page.getByText('Fase estimada del ciclo')).toBeVisible();
+  expect(errores).toEqual([]);
 });

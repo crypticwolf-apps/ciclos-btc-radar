@@ -6,7 +6,7 @@ Vercel en `api/`). Se publica en https://ciclos.cryptoatalaya.com.
 ## Interfaz
 
 - **En el móvil, fuera de Inicio, todo cuadro se pliega y se despliega.** En
-  Ciclos (Ciclo BTC, Altseason, Comparativa), Temperatura, Análisis y Ajustes
+  Ciclos (Ciclo BTC, con la comparativa de ciclos al final, y Altseason), Temperatura, Análisis y Ajustes
   cada tarjeta es un `CollapsibleCard` (o `ChartCard`, que lo usa): nunca un
   `Card` suelto. Solo la pantalla de Inicio lleva tarjetas fijas. La prueba e2e
   «fuera de Inicio, todos los cuadros se pueden plegar» lo vigila. Cuadros
@@ -24,9 +24,11 @@ Vercel en `api/`). Se publica en https://ciclos.cryptoatalaya.com.
 - **Escritorio (desde 1024 px): todo en una sola hoja, sin pestañas ni
   subpestañas y sin repetir ningún cuadro** (`views/HojaEscritorio` y
   `views/ZonasDetalle`). Cada cuadro en su zona, la misma que en las pestañas
-  del móvil: Ciclos (precio, ciclos, halvings, fase, Altseason, comparativa),
+  del móvil: Ciclos (precio, ciclos, halvings, fase, comparativa, Altseason),
   Temperatura (termómetro y su detalle) y Análisis (indicadores, con el miedo y
-  codicia), cada una con un título fino. Análisis va en tres bloques, los mismos
+  codicia), cada una con un título fino. Arriba del todo, la franja de resumen
+  (`views/FranjaResumen`): seis cifras (precio, fase, temperatura, miedo y
+  codicia, Altseason y macro) que llevan a su cuadro; no es un cuadro más. Análisis va en tres bloques, los mismos
   que sus subpestañas del móvil: Mercado, On-chain y Macro. El menú de la barra superior (fija al
   bajar) desliza a cada zona y se marca solo al bajar; «Inicio» solo sube arriba
   del todo. Ajustes no está en la hoja: se abre en un panel por la derecha
@@ -39,7 +41,9 @@ Vercel en `api/`). Se publica en https://ciclos.cryptoatalaya.com.
   cada uno cuadrado por su cuenta: el ciclo de Bitcoin (con la comparativa) y el
   Altseason, con su título fino y su ranking al final. Un cuadro nuevo va en su
   zona, una sola vez. El móvil sigue con sus pestañas: Ciclos y Análisis con sus
-  subpestañas (`?sub=`); los cambios de escritorio van con `lg:`, por `Columnas`
+  subpestañas (`?sub=`; el antiguo `?sub=comparativa` lleva a la comparativa, al
+  final de Ciclo BTC) y deslizar hacia abajo para actualizar
+  (`layout/DeslizarParaActualizar`); los cambios de escritorio van con `lg:`, por `Columnas`
   o en la hoja, nunca tocan el móvil.
   La prueba `e2e/escritorio.spec.ts` lo vigila.
 - Las barras y termómetros líquidos comparten estilos `termo-*` de `index.css`;

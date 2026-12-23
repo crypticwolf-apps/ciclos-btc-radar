@@ -7,7 +7,7 @@ import type { AltseasonResponse } from '@/types/altseason';
  * La piden el marcador de la pantalla de inicio (al acercarse a pantalla, no en
  * la carga inicial) y el apartado Ciclos → Altseason.
  * TanStack Query mantiene el resultado en cache 30 min, así que cambiar entre
- * Ciclo BTC, Altseason y Comparativa no dispara peticiones nuevas, y el
+ * Ciclo BTC (con su comparativa) y Altseason no dispara peticiones nuevas, y el
  * backend cachea otros 30 min de cara a los proveedores externos.
  */
 export function useAltseason(enabled = true) {
