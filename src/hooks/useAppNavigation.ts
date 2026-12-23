@@ -10,6 +10,7 @@ const ANALISIS_SUBVIEWS = new Set<AnalisisSubview>(['mercado', 'onchain', 'macro
  * (`?vista=analisis#miedo-codicia`) abre el suyo.
  */
 const ANCLAS_ANALISIS: Record<string, AnalisisSubview> = {
+  'atalaya-ai': 'mercado',
   'miedo-codicia': 'mercado',
   'entorno-macro': 'macro',
 };

@@ -112,6 +112,7 @@ export default function App() {
                     subAnalisis={navigation.subAnalisis}
                     onSubAnalisisChange={navigation.goToSubAnalisis}
                     onGoToMacro={() => navigation.goTo('analisis', 'macro')}
+                    onGoToAtalaya={() => navigation.goTo('analisis', 'mercado', 'atalaya-ai')}
                     onGoToAltseason={() => navigation.goTo('ciclos', 'altseason')}
                     onGoToPrice={() => navigation.goTo('ciclos', 'bitcoin')}
                     onGoToPhase={() => navigation.goTo('ciclos', 'bitcoin', 'fase-actual')}
@@ -184,6 +185,7 @@ function CurrentView({
   subAnalisis,
   onSubAnalisisChange,
   onGoToMacro,
+  onGoToAtalaya,
   onGoToAltseason,
   onGoToPrice,
   onGoToPhase,
@@ -201,6 +203,7 @@ function CurrentView({
   subAnalisis: AnalisisSubview;
   onSubAnalisisChange: (sub: AnalisisSubview) => void;
   onGoToMacro: () => void;
+  onGoToAtalaya: () => void;
   onGoToAltseason: () => void;
   onGoToPrice: () => void;
   onGoToPhase: () => void;
@@ -224,6 +227,7 @@ function CurrentView({
                 onGoToPhase={onGoToPhase}
                 onGoToFearGreed={onGoToFearGreed}
                 onGoToMacro={onGoToMacro}
+                onGoToAtalaya={onGoToAtalaya}
               />
             </div>
           )}

@@ -63,6 +63,10 @@ describe('Imports ESM del código que se ejecuta en las funciones serverless', (
       join(ROOT, 'src/lib/score/sources.ts'),
       join(ROOT, 'src/lib/score/snapshot.ts'),
       join(ROOT, 'src/lib/cycle/phaseRule.ts'),
+      join(ROOT, 'src/lib/score/reconstruccion.ts'),
+      join(ROOT, 'src/lib/macro/estado.ts'),
+      join(ROOT, 'src/lib/intl.ts'),
+      join(ROOT, 'src/data/phases.ts'),
     ];
     const offenders: string[] = [];
     for (const file of shared) {

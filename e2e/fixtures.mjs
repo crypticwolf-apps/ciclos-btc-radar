@@ -198,6 +198,28 @@ export const historial = env({
   },
 }, [src('historial')]);
 
+// Atalaya AI: un análisis del día ya escrito.
+export const atalaya = env({
+  configured: true,
+  analisis: {
+    fecha: day(now),
+    generadoEn: iso(now - 3 * 60 * 60_000),
+    modelo: 'deepseek-v4-pro',
+    titular: 'Bitcoin rebota con el miedo todavía en extremos',
+    resumen: 'El precio sube en el día, pero sigue lejos de su máximo. La temperatura se mantiene en zona favorable y el sentimiento no termina de girar.',
+    puntos: [
+      { titulo: 'Precio y ciclo', texto: 'El precio rebota en las últimas 24 horas, aunque la caída desde el máximo sigue siendo profunda.' },
+      { titulo: 'Temperatura', texto: 'La mayoría de bloques apuntan a una zona de valor; los derivados son la excepción.' },
+      { titulo: 'Sentimiento', texto: 'El miedo extremo persiste, algo que históricamente ha estado más cerca de los suelos.' },
+      { titulo: 'Macro y liquidez', texto: 'Entorno mixto: la liquidez crece, pero la inflación sigue por encima del objetivo.' },
+    ],
+    riesgos: ['El apalancamiento acumulado puede provocar movimientos bruscos.', 'La tendencia técnica sigue siendo bajista.'],
+    vigilar: ['Si el sentimiento sale del miedo extremo.', 'La evolución de la liquidez de la Fed.'],
+    tono: 'prudente',
+    uso: { entrada: 3100, salida: 6400, costeUsd: 0.0147 },
+  },
+}, [src('atalaya:deepseek')]);
+
 // Altcoins/BTC desde 2017 con la forma de la historia real: máximos de ciclo en
 // enero de 2018 y enero de 2022, y rebotes que no son altseason.
 const ANCLAS = [
@@ -291,6 +313,7 @@ export function route(page) {
       return json(r, env({ prices, source: 'okx' }, [src('precios:okx')]));
     }
     if (u.includes('/api/alertas')) return json(r, env({ configured: true, publicKey: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U' }));
+    if (u.includes('/api/atalaya')) return json(r, atalaya);
     if (u.includes('/api/historial?serie=amplitud')) return json(r, amplitud);
     if (u.includes('/api/historial')) return json(r, historial);
     if (u.includes('/api/macro?serie=')) return json(r, macroHistorico(new URL(u).searchParams.get('serie')));

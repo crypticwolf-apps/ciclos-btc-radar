@@ -464,6 +464,25 @@ export function InfoView() {
               ))}
             </ul>
           </Section>
+          <Section title="Atalaya AI" subtitle="El análisis del día: quién lo escribe y con qué">
+            <p>
+              Cada mañana, hacia las 04:30 UTC, un modelo de inteligencia artificial de DeepSeek
+              (V4 Pro en modo de razonamiento) lee los datos de esta web —precio, temperatura y sus
+              bloques, fase, sentimiento, técnico, on-chain, derivados, liquidez, red, macro y
+              altseason— y escribe un análisis breve. Sale en Inicio y, completo, al principio de
+              Análisis → Mercado.
+            </p>
+            <p>
+              Solo puede usar esos datos. Antes de publicarlo, el servidor comprueba que todas sus
+              cifras salgan de ellos; si alguna no sale, se le pide que lo corrija, y si sigue mal se
+              descarta y se queda el del día anterior. Si V4 Pro no responde, lo escribe DeepSeek
+              Flash. Se escribe una vez al día y lo leen todos igual: no se genera con cada visita.
+            </p>
+            <p className="rounded-xl border border-bear/20 bg-bear/5 p-3 text-xs">
+              Lo redacta una inteligencia artificial: describe el contexto, no predice el precio y no
+              es una recomendación de inversión.
+            </p>
+          </Section>
           <Section title="Cómo leer cada gráfico" subtitle="Las ideas que antes iban sueltas entre los cuadros">
             <p>
               Aquí está todo lo interpretativo. En las pantallas de datos solo quedan cifras y

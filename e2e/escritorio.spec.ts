@@ -121,7 +121,7 @@ test('Ajustes no está en la hoja: se abre en un panel y se cierra con Esc', asy
       sinTitulo: tarjetas.filter((c) => !c.querySelector('[data-titulo]')).map((c) => c.textContent?.trim().slice(0, 60)),
     };
   });
-  expect(ajustes).toEqual({ ultima: true, plegablesFuera: 0, infoAbierta: false, apartados: 12, apartadosAbiertos: 0, sinTitulo: [] });
+  expect(ajustes).toEqual({ ultima: true, plegablesFuera: 0, infoAbierta: false, apartados: 13, apartadosAbiertos: 0, sinTitulo: [] });
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
 

@@ -12,6 +12,10 @@
     {
       "path": "/api/alertas?revisar=1",
       "schedule": "13 8 * * *"
+    },
+    {
+      "path": "/api/atalaya?generar=1",
+      "schedule": "30 4 * * *"
     }
   ],
   "functions": {
@@ -23,6 +27,9 @@
     },
     "api/altseason.ts": {
       "maxDuration": 60
+    },
+    "api/atalaya.ts": {
+      "maxDuration": 300
     }
   },
   "headers": [

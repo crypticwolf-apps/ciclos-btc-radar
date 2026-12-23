@@ -22,6 +22,7 @@ const MiedoCodiciaHomeCard = lazy(() =>
   import('@/components/views/MiedoCodiciaHomeCard').then((m) => ({ default: m.MiedoCodiciaHomeCard })),
 );
 const MacroHomeCard = lazy(() => import('@/components/views/MacroHomeCard').then((m) => ({ default: m.MacroHomeCard })));
+const AtalayaHomeCard = lazy(() => import('@/components/views/AtalayaHomeCard').then((m) => ({ default: m.AtalayaHomeCard })));
 
 export function HomeView({
   data,
@@ -31,6 +32,7 @@ export function HomeView({
   onGoToPhase,
   onGoToFearGreed,
   onGoToMacro,
+  onGoToAtalaya,
 }: {
   data: MarketData;
   onGoToScore?: () => void;
@@ -43,6 +45,8 @@ export function HomeView({
   onGoToFearGreed?: () => void;
   /** Al tablero del entorno macro, en Análisis → Macro. */
   onGoToMacro?: () => void;
+  /** Al análisis del día completo, el primero de Análisis → Mercado. */
+  onGoToAtalaya?: () => void;
 }) {
   const heroe = (
     <Card className="liquid-hero !p-4 sm:!p-6" accent={data.fase.color}>
@@ -91,7 +95,19 @@ export function HomeView({
   // Inicio del móvil. En escritorio no hay pestañas: todo va en una hoja
   // (views/HojaEscritorio), sin esta tarjeta ni los resúmenes, que repetirían
   // los cuadros completos.
-  const items: ItemColumna[] = [{ clave: 'precio', nodo: heroe }];
+  const items: ItemColumna[] = [
+    { clave: 'precio', nodo: heroe },
+    // Atalaya AI: el titular y el resumen del análisis del día (no sale sin la
+    // clave de DeepSeek en el servidor).
+    {
+      clave: 'atalaya',
+      nodo: (
+        <Suspense fallback={<Skeleton className="h-[240px]" />}>
+          <AtalayaHomeCard onOpen={onGoToAtalaya} />
+        </Suspense>
+      ),
+    },
+  ];
 
   // Los huecos de espera miden lo que cada tarjeta en un móvil: al montarse,
   // nada salta.

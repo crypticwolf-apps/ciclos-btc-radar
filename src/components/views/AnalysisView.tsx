@@ -12,11 +12,13 @@ import { SmartMoneySection } from '@/components/sections/SmartMoneySection';
 import { RsiFearSection } from '@/components/sections/RsiFearSection';
 import { OnchainSection } from '@/components/sections/OnchainSection';
 import { MacroSection } from '@/components/sections/MacroSection';
+import { AtalayaCard } from '@/components/sections/AtalayaCard';
 
 // =============================================================================
 // Pestaña ANÁLISIS (móvil) con sus tres subapartados, como Ciclos:
 //
-//   · Mercado: presión, apalancamiento, miedo y codicia, RSI, caídas y suelos;
+//   · Mercado: Atalaya AI (el análisis del día), presión, apalancamiento,
+//     miedo y codicia, RSI, caídas y suelos;
 //   · On-chain: la red, la divergencia de ballenas y retail, la valoración del
 //     ciclo, la actividad y la liquidez en stablecoins;
 //   · Macro: el entorno macro y el ciclo de liquidez M2.
@@ -46,6 +48,8 @@ export function AnalysisView({
   // ocupe lo mismo y nada salte al montarse.
   const grupos: Record<AnalisisSubview, ItemColumna[]> = {
     mercado: [
+      // Atalaya AI, el análisis del día, el primero (no sale sin la clave de DeepSeek).
+      { clave: 'atalaya', alto: 620, nodo: <AtalayaCard /> },
       { clave: 'presion', alto: 347, nodo: <MarketPressureCard /> },
       { clave: 'apalancamiento', alto: 610, nodo: <LeverageCard data={data} /> },
       { clave: 'miedo', alto: 456, nodo: <RsiFearSection data={data} parte="miedo" /> },

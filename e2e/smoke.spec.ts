@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 // @ts-expect-error — módulo JS de datos de ejemplo, sin tipos.
-import { route } from './fixtures.mjs';
+import { atalaya, route } from './fixtures.mjs';
 
 // =============================================================================
 // Pruebas de pantalla: que cada pantalla abra, enseñe lo suyo y no se rompa.
@@ -286,6 +286,33 @@ test('Análisis va en tres subapartados, y Inicio lleva al entorno macro', async
   expect(errores).toEqual([]);
 });
 
+test('Atalaya AI: Inicio enseña el análisis del día y lleva al completo, en Análisis', async ({ page }) => {
+  const errores = await abrir(page, '/');
+  const inicio = page.getByRole('heading', { name: 'Atalaya AI' });
+  await expect(inicio).toBeVisible();
+  await expect(page.getByText('Bitcoin rebota con el miedo todavía en extremos')).toBeVisible();
+  await page.getByRole('link', { name: 'Leer el análisis completo' }).click();
+  await expect(page).toHaveURL(/vista=analisis/);
+  const cuadro = page.locator('#atalaya-ai');
+  await expect(cuadro).toBeAttached({ timeout: 15_000 });
+  await expect(cuadro.getByText('Qué vigilar')).toBeVisible();
+  await expect(cuadro.getByText(/Escrito por DeepSeek V4 Pro/)).toBeVisible();
+  await expect(cuadro.getByText(/no es una recomendación de inversión/)).toBeVisible();
+  expect(errores).toEqual([]);
+});
+
+test('Atalaya AI: sin la clave de DeepSeek en el servidor, no sale', async ({ page }) => {
+  const errores = await abrir(page, '/');
+  await page.route('**/api/atalaya', (r) => r.fulfill({ json: { ...atalaya, data: { configured: false, analisis: null } } }));
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Temperatura del mercado' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('heading', { name: 'Atalaya AI' })).toHaveCount(0);
+  await page.goto('/?vista=analisis');
+  await expect(page.getByText('Presión del mercado').first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('#atalaya-ai')).toHaveCount(0);
+  expect(errores).toEqual([]);
+});
+
 test('en Ajustes, Información va al final y cerrada, con sus apartados por temas y cerrados', async ({ page }) => {
   const errores = await abrir(page, '/?vista=ajustes');
   const info = page.locator('details').filter({ has: page.locator('summary [data-titulo]', { hasText: 'Información' }) }).first();
@@ -296,7 +323,7 @@ test('en Ajustes, Información va al final y cerrada, con sus apartados por tema
 
   await info.locator('summary').first().click();
   await expect(info.locator('[data-tema]')).toHaveCount(5);
-  expect(await info.locator('details').count()).toBe(12);
+  expect(await info.locator('details').count()).toBe(13);
   expect(await info.locator('details[open]').count()).toBe(0);
 
   // Contacto: cartera y correo nuevos.
