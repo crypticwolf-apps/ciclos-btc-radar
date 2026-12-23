@@ -102,7 +102,7 @@ export function HomeView({
     {
       clave: 'atalaya',
       nodo: (
-        <Suspense fallback={<Skeleton className="h-[240px]" />}>
+        <Suspense fallback={<Skeleton className="h-[490px]" />}>
           <AtalayaHomeCard onOpen={onGoToAtalaya} />
         </Suspense>
       ),

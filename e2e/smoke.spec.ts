@@ -303,10 +303,15 @@ test('Atalaya AI: Inicio enseña el análisis del día y lleva al completo, en A
   const inicio = page.getByRole('heading', { name: 'Atalaya AI' });
   await expect(inicio).toBeVisible();
   await expect(page.getByText('Bitcoin rebota con el miedo todavía en extremos')).toBeVisible();
+  // El tono del día y lo primero que vigilar, ya en Inicio.
+  const tarjeta = page.locator('.atalaya');
+  await expect(tarjeta.getByText('Prudente')).toBeVisible();
+  await expect(tarjeta.getByText('Si el sentimiento sale del miedo extremo.')).toBeVisible();
   await page.getByRole('link', { name: 'Leer el análisis completo' }).click();
   await expect(page).toHaveURL(/vista=analisis/);
   const cuadro = page.locator('#atalaya-ai');
   await expect(cuadro).toBeAttached({ timeout: 15_000 });
+  await expect(cuadro.getByRole('img', { name: 'Lectura del día: Prudente' })).toBeVisible();
   await expect(cuadro.getByText('Qué vigilar')).toBeVisible();
   await expect(cuadro.getByText(/Escrito por DeepSeek V4 Pro/)).toBeVisible();
   await expect(cuadro.getByText(/no es una recomendación de inversión/)).toBeVisible();

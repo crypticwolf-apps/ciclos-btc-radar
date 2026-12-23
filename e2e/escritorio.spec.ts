@@ -96,6 +96,19 @@ test('sin pestañas: el menú de la barra baja a cada zona y se marca solo; «In
   expect(errores).toEqual([]);
 });
 
+test('el titular de Atalaya AI va al pie de la franja de resumen y lleva a su cuadro', async ({ page }) => {
+  const errores = await abrir(page);
+  const franja = page.getByRole('navigation', { name: 'Resumen del mercado' });
+  const linea = franja.getByRole('link', { name: /Atalaya AI.*Bitcoin rebota con el miedo todavía en extremos.*Prudente/ });
+  await expect(linea).toBeInViewport();
+  await linea.click();
+  const cuadro = page.locator('#atalaya-ai');
+  // Justo bajo la barra, que sigue fija.
+  await expect.poll(() => cuadro.evaluate((e) => Math.round(e.getBoundingClientRect().top)).catch(() => 9999), { timeout: 15_000 }).toBeLessThan(120);
+  await expect(cuadro.getByRole('img', { name: 'Lectura del día: Prudente' })).toBeInViewport();
+  expect(errores).toEqual([]);
+});
+
 test('Ajustes no está en la hoja: se abre en un panel y se cierra con Esc', async ({ page }) => {
   const errores = await abrir(page);
   await cargarTodo(page);

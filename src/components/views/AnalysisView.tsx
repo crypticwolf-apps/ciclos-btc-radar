@@ -49,7 +49,7 @@ export function AnalysisView({
   const grupos: Record<AnalisisSubview, ItemColumna[]> = {
     mercado: [
       // Atalaya AI, el análisis del día, el primero (no sale sin la clave de DeepSeek).
-      { clave: 'atalaya', alto: 620, nodo: <AtalayaCard /> },
+      { clave: 'atalaya', alto: 2200, nodo: <AtalayaCard /> },
       { clave: 'presion', alto: 347, nodo: <MarketPressureCard /> },
       { clave: 'apalancamiento', alto: 610, nodo: <LeverageCard data={data} /> },
       { clave: 'miedo', alto: 456, nodo: <RsiFearSection data={data} parte="miedo" /> },

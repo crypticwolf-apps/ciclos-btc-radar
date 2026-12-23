@@ -111,7 +111,7 @@ export function ZonasDetalle({ data }: { data: MarketData }) {
   // cadena y el entorno macro, cada uno cuadrado por su cuenta.
   const mercado: ItemColumna[] = [
     // Atalaya AI, el análisis del día: a todo el ancho y el primero, como en el móvil.
-    { clave: 'atalaya', alto: 420, ancho: true, nodo: <AtalayaCard /> },
+    { clave: 'atalaya', alto: 880, ancho: true, nodo: <AtalayaCard /> },
     // Con datos en vivo: solo los piden mientras se ven.
     { clave: 'presion', alto: 251, nodo: <EnVista>{(vivo) => <MarketPressureCard vivo={vivo} />}</EnVista> },
     { clave: 'apalancamiento', alto: 411, nodo: <EnVista>{(vivo) => <LeverageCard data={data} vivo={vivo} />}</EnVista> },

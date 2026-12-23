@@ -469,8 +469,10 @@ export function InfoView() {
               Cada mañana, hacia las 04:30 UTC, un modelo de inteligencia artificial de DeepSeek
               (V4 Pro en modo de razonamiento) lee los datos de esta web —precio, temperatura y sus
               bloques, fase, sentimiento, técnico, on-chain, derivados, liquidez, red, macro y
-              altseason— y escribe un análisis breve. Sale en Inicio y, completo, al principio de
-              Análisis → Mercado.
+              altseason— y escribe un análisis breve. Sale en Inicio (en un ordenador, su titular va en
+              la franja de arriba) y, completo, al principio de Análisis → Mercado. La luz de la torre
+              lleva el color de la lectura del día: verde si es favorable, dorada si es neutral y
+              anaranjada si es prudente.
             </p>
             <p>
               Solo puede usar esos datos. Antes de publicarlo, el servidor comprueba que todas sus

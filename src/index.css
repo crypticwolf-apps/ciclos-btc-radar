@@ -793,9 +793,190 @@ html.dark .termo-relleno {
   animation: alt-halo 2.4s ease-in-out infinite;
 }
 
+/* --- Atalaya AI (sections/AtalayaCard, views/AtalayaHomeCard) ---------------
+   Lo más destacado de la app: marco dorado, fondo de noche con la luz de la
+   torre saliendo del emblema y sombra cálida. La luz lleva el color del tono del
+   día (--tc-*, de MarcoAtalaya); el marco, siempre el dorado de la marca. Son
+   las únicas tarjetas con marco y con un botón relleno: si otra lo lleva, estas
+   dejan de destacar. */
+.atalaya,
+.atalaya:hover {
+  border-color: transparent;
+  background:
+    radial-gradient(26rem 18rem at 2.5rem 2rem, color-mix(in srgb, var(--tc-color) 24%, transparent), transparent 72%),
+    linear-gradient(160deg, rgba(255, 246, 228, 0.92), rgba(255, 255, 255, 0.72) 46%, rgba(226, 236, 252, 0.8));
+  box-shadow:
+    0 26px 60px -30px rgba(180, 95, 6, 0.55),
+    0 2px 14px -6px rgba(180, 95, 6, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+html.dark .atalaya,
+html.dark .atalaya:hover {
+  background:
+    radial-gradient(26rem 18rem at 2.5rem 2rem, color-mix(in srgb, var(--tc-color) 20%, transparent), transparent 72%),
+    linear-gradient(160deg, rgba(44, 34, 28, 0.82), rgba(12, 25, 50, 0.86) 42%, rgba(10, 24, 54, 0.9));
+  box-shadow:
+    0 28px 70px -30px rgba(245, 158, 11, 0.42),
+    0 0 26px -10px rgba(245, 158, 11, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* El marco: un degradado recortado al borde, que un `border` no admite con
+   esquinas redondas y fondo translúcido. */
+.atalaya::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: linear-gradient(125deg, #ffdf9e, #f59e0b 24%, rgba(217, 119, 6, 0.4) 52%, rgba(96, 165, 250, 0.45) 76%, #f7b033);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+/* La luz de la torre, que barre la tarjeta despacio por detrás del texto. */
+.atalaya::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 2.75rem;
+  top: calc(2.5rem - 15rem);
+  width: max(46rem, 100%);
+  height: 30rem;
+  background: conic-gradient(
+    from 74deg at 0 50%,
+    transparent 0deg,
+    color-mix(in srgb, var(--tc-color) 24%, transparent) 14deg,
+    color-mix(in srgb, var(--tc-color) 24%, transparent) 18deg,
+    transparent 32deg
+  );
+  -webkit-mask-image: linear-gradient(90deg, #000, transparent 88%);
+  mask-image: linear-gradient(90deg, #000, transparent 88%);
+  transform: rotate(12deg);
+  transform-origin: 0 50%;
+  animation: atalaya-haz 13s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+@keyframes atalaya-haz {
+  from {
+    transform: rotate(2deg);
+  }
+  to {
+    transform: rotate(34deg);
+  }
+}
+
+/* Sombra de caja y no `filter`: con la luz girando, el filtro se recalcularía en
+   cada fotograma. */
+.atalaya-emblema {
+  border-radius: 999px;
+  box-shadow: 0 6px 14px -3px rgba(3, 8, 20, 0.5);
+}
+
+.atalaya-luz {
+  transform-box: view-box;
+  transform-origin: 32px 19.5px;
+  animation: atalaya-luz 5s ease-in-out infinite alternate;
+}
+
+@keyframes atalaya-luz {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(-1);
+  }
+}
+
+.atalaya-destello {
+  opacity: 0;
+  animation: atalaya-destello 5s ease-in-out infinite;
+}
+
+@keyframes atalaya-destello {
+  0%,
+  34%,
+  66%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+/* Las cifras del titular, en el dorado de la marca. */
+.atalaya-cifra {
+  color: #b45309;
+}
+
+html.dark .atalaya-cifra {
+  color: #fbbf24;
+}
+
+.atalaya-panel {
+  border: 1px solid rgba(217, 119, 6, 0.26);
+  background: rgba(245, 158, 11, 0.09);
+}
+
+.atalaya-icono {
+  color: #b45309;
+  border: 1px solid rgba(217, 119, 6, 0.3);
+  background: linear-gradient(160deg, rgba(245, 158, 11, 0.24), rgba(245, 158, 11, 0.08));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+html.dark .atalaya-icono {
+  color: #fcd34d;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+@media (min-width: 1024px) {
+  .atalaya-tema {
+    border: 1px solid var(--termo-celda-borde);
+    background: var(--termo-celda);
+  }
+}
+
+.atalaya-boton {
+  background: linear-gradient(135deg, #ea580c, #c2410c 72%);
+  box-shadow:
+    0 14px 28px -14px rgba(234, 88, 12, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  transition: filter 160ms ease, transform 160ms ease;
+}
+
+.atalaya-boton:hover {
+  filter: brightness(1.08);
+}
+
+.atalaya-boton:active {
+  transform: translateY(1px);
+}
+
+/* Su línea al pie de la franja de escritorio. */
+.atalaya-linea {
+  border-top: 1px solid rgba(245, 158, 11, 0.38);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tc-color) 20%, transparent), rgba(245, 158, 11, 0.07) 45%, transparent);
+  transition: background-color 160ms ease;
+}
+
+.atalaya-linea:hover {
+  background-color: rgba(245, 158, 11, 0.08);
+}
+
 /* Fuera de pantalla, quietas (hooks/usePausaFuera). */
 [data-fuera],
-[data-fuera] * {
+[data-fuera] *,
+[data-fuera] *::after {
   animation-play-state: paused !important;
 }
 
@@ -808,7 +989,10 @@ html.dark .termo-relleno {
   .fase-aparece,
   .fase-gira,
   .alt-ola,
-  .alt-halo {
+  .alt-halo,
+  .atalaya::after,
+  .atalaya-luz,
+  .atalaya-destello {
     animation: none;
   }
 }

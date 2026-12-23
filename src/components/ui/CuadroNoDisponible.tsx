@@ -17,7 +17,9 @@ import { FreshnessTag } from './FreshnessTag';
 export function CuadroNoDisponible({
   title,
   icon,
+  emblema,
   titleClassName,
+  className,
   fuente,
   children,
   nota,
@@ -26,7 +28,9 @@ export function CuadroNoDisponible({
 }: {
   title: string;
   icon?: ReactNode;
+  emblema?: ReactNode;
   titleClassName?: string;
+  className?: string;
   /** De dónde debía llegar el dato (la etiqueta lo dice al pasar por encima). */
   fuente: string;
   /** Qué falta, en una frase. */
@@ -41,7 +45,9 @@ export function CuadroNoDisponible({
       id={id}
       title={title}
       icon={icon}
+      emblema={emblema}
       titleClassName={titleClassName}
+      className={className}
       badge={<FreshnessTag freshness="no-disponible" source={fuente} />}
     >
       <p className="text-sm leading-relaxed text-secondary">{children}</p>

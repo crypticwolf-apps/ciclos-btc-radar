@@ -54,7 +54,10 @@ Vercel en `api/`). Se publica en https://ciclos.cryptoatalaya.com.
   servidor verifica que cada cifra salga de la ficha antes de publicarlo. Sin
   `DEEPSEEK_API_KEY` o sin Upstash no sale. Resumen en Inicio; completo, el
   primero de Análisis → Mercado (en escritorio, a todo el ancho al principio de
-  Mercado).
+  Mercado, y su titular al pie de la franja de resumen). **Son las tarjetas más
+  destacadas de la app**: marco dorado, el emblema de la torre con su luz
+  (`ui/EmblemaAtalaya`, del color del tono del día) y el único botón relleno
+  (clases `atalaya*` de `index.css`). Ningún otro cuadro lleva ese marco.
 
 ## Trabajo
 

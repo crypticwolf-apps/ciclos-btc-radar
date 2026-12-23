@@ -67,6 +67,8 @@ interface CollapsibleCardProps {
   contador?: ReactNode;
   /** Icono a la izquierda del título. */
   icon?: ReactNode;
+  /** Un emblema grande a la izquierda de la cabecera, del alto del título y el subtítulo juntos. */
+  emblema?: ReactNode;
   children: ReactNode;
   /** Abierta de inicio (lo normal: nadie tiene que abrir para ver sus datos). */
   defaultOpen?: boolean;
@@ -90,6 +92,7 @@ export function CollapsibleCard({
   badgeSoloCerrada,
   contador,
   icon,
+  emblema,
   children,
   defaultOpen = true,
   titleClassName = 'text-btc',
@@ -122,6 +125,7 @@ export function CollapsibleCard({
     return (
       <Card id={id} className={cx('!p-0 overflow-hidden', id && 'scroll-mt-3 lg:scroll-mt-20', className)}>
         <div className="flex min-h-14 items-center gap-3 px-4 py-3 sm:px-5">
+          {emblema}
           <span className="min-w-0 flex-1">
             <h3 data-titulo className={cx('flex items-center gap-1.5 text-base font-bold sm:text-lg', titleClassName)}>
               {icon}
@@ -146,6 +150,7 @@ export function CollapsibleCard({
           aria-controls={bodyId}
           aria-describedby={info ? infoId : undefined}
         >
+          {emblema}
           <span className="min-w-0 flex-1">
             <span
               data-titulo

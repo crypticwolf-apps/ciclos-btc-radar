@@ -1,10 +1,11 @@
 import { memo, type CSSProperties, type ReactNode, type Ref } from 'react';
-import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
+import { ArrowDownRight, ArrowRight, ArrowUpRight } from 'lucide-react';
 import type { MarketData } from '@/types';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useLiveSpot } from '@/hooks/useRealtime';
 import { useEnVista } from '@/hooks/useEnVista';
 import { useAltseason } from '@/hooks/useAltseason';
+import { useAtalaya } from '@/hooks/useAtalaya';
 import { scrollToAnchor } from '@/hooks/useAppNavigation';
 import { cx, formatPercent } from '@/lib/format';
 import { riesgoDe } from '@/lib/score/opportunityScore';
@@ -12,11 +13,15 @@ import { limitarScore, tramoDe } from '@/components/ui/TermometroCristal';
 import { ZONAS_MIEDO_CODICIA, zonaMiedoCodicia } from '@/lib/sentiment/miedoCodicia';
 import { ALTSEASON_ZONES, altseasonZoneIndex } from '@/lib/altseason/score';
 import { PHASES } from '@/data/phases';
+import { EmblemaAtalaya } from '@/components/ui/EmblemaAtalaya';
+import { ConCifras, EtiquetaTono, MarcoAtalaya, NombreAtalaya } from '@/components/sections/AtalayaPiezas';
 
 // =============================================================================
 // Escritorio: la franja de arriba de la hoja, con las seis cifras que se miran
 // de un vistazo (el precio, la fase, la temperatura, el miedo y codicia, el
-// Altseason y el entorno macro). Cada una lleva a su cuadro, más abajo.
+// Altseason y el entorno macro). Cada una lleva a su cuadro, más abajo. Y
+// debajo, el titular de Atalaya AI, que también lleva al suyo: el análisis del
+// día queda muy abajo en la hoja y sin esto no se veía al entrar.
 //
 // No es un cuadro más: es el resumen de lo que hay debajo, como la pantalla de
 // Inicio en el móvil, que no la lleva.
@@ -103,6 +108,7 @@ export const FranjaResumen = memo(function FranjaResumen({ data }: { data: Marke
           )}
         </Celda>
       </ul>
+      <LineaAtalaya />
     </nav>
   );
 });
@@ -158,6 +164,41 @@ function CeldaAltseason() {
         </>
       )}
     </Celda>
+  );
+}
+
+/** El titular del análisis del día, a todo el ancho. Sin análisis, no sale. */
+function LineaAtalaya() {
+  const q = useAtalaya();
+  const a = q.data?.data?.analisis;
+  // Mientras llega, su hueco: si no, al aparecer empujaba la hoja entera.
+  if (q.isLoading) return <div className="h-[61px]" />;
+  if (!a) return null;
+  return (
+    <MarcoAtalaya tono={a.tono}>
+      <a
+        href="#atalaya-ai"
+        title="Ir al análisis del día"
+        onClick={(event) => {
+          event.preventDefault();
+          scrollToAnchor('atalaya-ai');
+        }}
+        className="atalaya-linea group flex items-center gap-3 px-4 py-2.5 2xl:px-5"
+      >
+        <EmblemaAtalaya className="h-10 w-10" />
+        <span className="shrink-0 text-base font-extrabold tracking-tight">
+          <NombreAtalaya />
+        </span>
+        <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-primary">
+          <ConCifras texto={a.titular} className="atalaya-cifra font-bold" />
+        </span>
+        <EtiquetaTono tono={a.tono} />
+        <span className="flex shrink-0 items-center gap-1 text-sm font-bold text-secondary transition-colors group-hover:text-btc">
+          Leer
+          <ArrowRight size={15} className="transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+        </span>
+      </a>
+    </MarcoAtalaya>
   );
 }
 
