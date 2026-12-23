@@ -100,6 +100,9 @@ Reglas:
 - La temperatura y su riesgo: 0 es el contexto más favorable y 100 el riesgo máximo.
 - No predigas precios ni des recomendaciones de inversión. Describe el contexto, qué lo explica y qué conviene vigilar.
 - Si hay señales que se contradicen, dilo y explica por qué pueden convivir.
+- Pocas cifras y bien elegidas: como mucho dos o tres por punto, las que expliquen algo. Explica qué significan, no las enumeres.
+- Con verbos como «sube», «cae» o «baja», escribe la cifra sin signo («cae un 22,9 %», no «cae un -22,9 %»).
+- Llama a la temperatura «la temperatura del mercado» (por ejemplo, «en 23, contexto favorable»), no «temperatura de riesgo».
 - Español de España, claro y sereno, sin jerga innecesaria ni exclamaciones.
 
 Responde SOLO con un objeto JSON con esta forma:
