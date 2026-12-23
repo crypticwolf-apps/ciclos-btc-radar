@@ -190,11 +190,14 @@ function MetricsCard({ data }: { data: AltseasonResponse }) {
     () => [
       {
         label: 'Altcoins que superan a BTC',
-        value:
-          m.outperform90Pct != null && m.outperformCount != null
-            ? `${m.outperformCount} de ${m.analyzedCount} (${formatNumberEs(m.outperform90Pct, 1)}%)`
-            : null,
-        hint: m.btcReturn90 != null ? `BTC ${formatPercent(m.btcReturn90)} en 90 d` : undefined,
+        value: m.outperform90Pct != null ? `${formatNumberEs(m.outperform90Pct, 1)}%` : null,
+        hint:
+          [
+            m.outperformCount != null ? `${m.outperformCount} de ${m.analyzedCount}` : null,
+            m.btcReturn90 != null ? `BTC ${formatPercent(m.btcReturn90)} en 90 d` : null,
+          ]
+            .filter(Boolean)
+            .join(' · ') || undefined,
       },
       {
         label: 'Dominancia de Bitcoin',
@@ -243,20 +246,21 @@ function MetricsCard({ data }: { data: AltseasonResponse }) {
 
   return (
     <CollapsibleCard title="Métricas principales" titleClassName="text-primary">
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+      {/* A 1024 px, la tarjeta es media pantalla: de cuatro en cuatro las cifras no cabían. */}
+      <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
         {rows.map((r) => (
           <div key={r.label} className="liquid-subcard min-w-0 rounded-xl p-2.5">
             <p className="text-[10px] leading-tight text-muted">{r.label}</p>
-            <p className="mt-0.5 truncate font-mono text-sm font-bold text-primary">
+            <p className="mt-0.5 font-mono text-sm font-bold leading-tight text-primary">
               {r.value ?? 'No disp.'}
             </p>
-            {r.hint && <p className="truncate text-[10px] leading-tight text-muted">{r.hint}</p>}
+            {r.hint && <p className="mt-0.5 text-[10px] leading-tight text-muted">{r.hint}</p>}
           </div>
         ))}
       </div>
 
       {/* Amplitud detallada */}
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
         <Breadth label="Positivas 7 d" pct={m.positive7dPct} />
         <Breadth label="Positivas 30 d" pct={m.positive30dPct} />
         <Breadth label="Positivas 90 d" pct={m.positive90dPct} />
@@ -280,7 +284,7 @@ function Breadth({ label, pct }: { label: string; pct: number | null }) {
   return (
     <div className="min-w-0">
       <div className="flex items-baseline justify-between gap-1">
-        <span className="truncate text-[10px] text-muted">{label}</span>
+        <span className="text-[10px] leading-tight text-muted">{label}</span>
         <span className="shrink-0 font-mono text-[11px] font-bold text-secondary">
           {pct == null ? '—' : `${formatNumberEs(pct, 1)}%`}
         </span>

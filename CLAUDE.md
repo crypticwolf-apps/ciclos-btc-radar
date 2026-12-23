@@ -18,6 +18,15 @@ Vercel en `api/`). Se publica en https://ciclos.cryptoatalaya.com.
   y nace cerrada, con sus apartados agrupados por temas y cerrados.
 - Todo se ve bien en claro y en oscuro (variables CSS de `html.dark`) y en el
   móvil (390 px) sin desbordar.
+- **Verde y rojo, solo para bueno o malo** (sube o baja, a favor o en contra).
+  Un máximo, un suelo, un funding o una serie que no es ni una cosa ni la otra va
+  en neutro, o en los colores de `lib/coloresSerie` si hay que distinguirla. El
+  ámbar es la marca y «lo actual».
+- **Frescura: un punto de color y «hace X»** (`ui/FreshnessTag`, la única
+  etiqueta): verde al día, ámbar «Retrasado», rojo «No disponible» y «En vivo» con
+  el WebSocket abierto. «Hace X» es la edad del dato, no la de la consulta.
+- Una cifra con zonas conocidas (MVRV, NUPL, Puell) lleva `ui/BarraZonas`, con los
+  colores del termómetro. Ningún texto de escritorio se corta con «…».
 - **Cuando falta un dato, el cuadro no desaparece ni enseña un 0**: conserva su
   título y usa `ui/CuadroNoDisponible` (etiqueta «No disponible», una frase y
   Reintentar si se puede volver a pedir); una cifra suelta sin dato es «—».

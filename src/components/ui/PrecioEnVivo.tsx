@@ -60,7 +60,7 @@ export function PrecioEnVivo({ data }: { data: MarketData }) {
         {/* Sin WebSocket, la hora es la de obtención en el SERVIDOR, no la
             de llegada al navegador: con la caché pueden ser minutos. */}
         <FreshnessTag
-          freshness={spot.isLive ? 'vivo' : data.frescura.mercado?.reserva ? 'cache' : 'actualizado'}
+          freshness={spot.isLive ? 'vivo' : data.frescura.mercado?.reserva ? 'retrasado' : 'al-dia'}
           at={spot.isLive ? null : (data.frescura.mercado?.at ?? data.bitcoin.actualizado)}
           source={spot.isLive ? 'Binance (WebSocket)' : 'proveedor de mercado'}
         />

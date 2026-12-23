@@ -119,6 +119,7 @@ export function MacroSection({ data, parte }: SectionProps) {
   }
 
   if (parte === 'liquidez' && !chart) return null;
+  const enContraccion = chart ? chart.points.filter((p) => p.value < chart.reference).length : 0;
 
   return (
     <div className="space-y-3 sm:space-y-4">
@@ -139,18 +140,18 @@ export function MacroSection({ data, parte }: SectionProps) {
               <XAxis dataKey="period" stroke="var(--text-muted)" tick={{ fill: 'var(--text-muted)', fontSize: 10 }} interval="preserveStartEnd" minTickGap={14} />
               <YAxis stroke="var(--text-muted)" tick={{ fill: 'var(--text-muted)', fontSize: 11 }} width={38} tickFormatter={(v) => `${formatNumberEs(v, 1)}%`} />
               <Tooltip content={<ChartTooltip titleKey="period" formatter={(v) => `${formatNumberEs(v, 2)}%`} />} />
-              <ReferenceLine y={chart.reference} stroke="#f59e0b" strokeWidth={2} label={{ value: chart.referenceLabel, fill: '#f59e0b', fontSize: 11, position: 'insideBottomRight' }} />
+              <ReferenceLine y={chart.reference} stroke="var(--text-muted)" strokeWidth={1.5} strokeDasharray="4 4" label={{ value: chart.referenceLabel, fill: 'var(--text-muted)', fontSize: 11, position: 'insideBottomRight' }} />
               <Line
                 type="monotone"
                 dataKey="value"
                 name={chart.label}
-                stroke="#22c55e"
+                stroke="#f59e0b"
                 strokeWidth={2.5}
                 dot={(props) => {
                   const { cx: x, cy, payload, index } = props;
                   // Sin parpadeo: dentro de un SVG obliga a repintar el gráfico entero en cada fotograma.
                   if (payload.current) return <circle key={index} cx={x} cy={cy} r={6} fill="#f59e0b" stroke="#fff" strokeWidth={2} />;
-                  return <circle key={index} cx={x} cy={cy} r={2.5} fill="#22c55e" />;
+                  return <circle key={index} cx={x} cy={cy} r={2.5} fill="#f59e0b" />;
                 }}
               />
             </LineChart>
@@ -162,18 +163,17 @@ export function MacroSection({ data, parte }: SectionProps) {
           <MetricCard
             label="Máximo del periodo"
             value={`${dec(Math.max(...chart.points.map((p) => p.value)), 1)}%`}
-            tone="bull"
           />
           <MetricCard
             label="Mínimo del periodo"
             value={`${dec(Math.min(...chart.points.map((p) => p.value)), 1)}%`}
-            tone="bear"
           />
           <MetricCard
             label="Meses en contracción"
-            value={String(chart.points.filter((p) => p.value < chart.reference).length)}
+            value={String(enContraccion)}
             sub={`de ${chart.points.length}`}
-            tone="btc"
+            // La liquidez que cae pesa sobre los activos de riesgo; que no caiga nunca, acompaña.
+            tone={enContraccion === 0 ? 'bull' : 'bear'}
           />
         </div>
       </ChartCard>
@@ -204,7 +204,7 @@ function MacroBoard({ macro, frescura }: { macro: MarketData['macro']; frescura:
             <span className="text-red-700 dark:text-bear">{contra} en contra</span>
           </span>
           <FreshnessTag
-            freshness={frescura?.reserva ? 'cache' : 'actualizado'}
+            freshness={frescura?.reserva ? 'retrasado' : 'al-dia'}
             at={macro.actualizado}
             source={fuentes.map((f) => NOMBRE_CORTO_FUENTE[f]).join(' · ')}
           />

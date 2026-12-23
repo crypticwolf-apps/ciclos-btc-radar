@@ -70,7 +70,7 @@ export const PHASES: Record<CyclePhaseId, CyclePhase> = {
     descripcion:
       'Optimismo extremo. Todo el mundo habla de Bitcoin, el RSI se dispara y la codicia marca máximos. Suele coincidir con techos de ciclo.',
     senales: [
-      'Fear & Greed en codicia extrema',
+      'Codicia extrema en el índice de sentimiento',
       'RSI mensual muy sobrecomprado',
       'Entrada masiva de retail y apalancamiento récord',
     ],
@@ -100,10 +100,10 @@ export const PHASES: Record<CyclePhaseId, CyclePhase> = {
     color: '#b91c1c',
     emoji: '🩸',
     descripcion:
-      'Venta por pánico generalizada. RSI en sobreventa histórica y Fear & Greed en mínimos. Históricamente, zonas de máximo pesimismo y de oportunidad asimétrica.',
+      'Venta por pánico generalizada. RSI en sobreventa histórica e índice de miedo y codicia en mínimos. Históricamente, zonas de máximo pesimismo y de oportunidad asimétrica.',
     senales: [
       'RSI por debajo de 30',
-      'Fear & Greed en miedo extremo',
+      'Miedo extremo en el índice de sentimiento',
       'Retail vende mientras las ballenas acumulan',
     ],
     riesgos: ['El mínimo exacto es impredecible', 'La presión vendedora puede continuar'],

@@ -335,7 +335,7 @@ function blockSentimiento(s: ScoreSources): Draft {
     // La etiqueta («Miedo extremo»), en la línea de nota: junto al número
     // estrujaba el nombre del dato en tres líneas en el móvil.
     inputs.push({
-      label: 'Fear & Greed',
+      label: 'Miedo y codicia',
       value: String(s.fearGreed),
       ...(s.fearGreedLabel ? { nota: s.fearGreedLabel } : {}),
     });

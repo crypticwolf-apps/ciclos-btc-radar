@@ -3,8 +3,8 @@ import { statusLabel, isUsable } from './api';
 
 describe('helpers de estado de dato', () => {
   it('statusLabel traduce cada estado', () => {
-    expect(statusLabel('live')).toBe('En vivo');
-    expect(statusLabel('cached')).toBe('Cacheado');
+    expect(statusLabel('live')).toBe('Al día');
+    expect(statusLabel('cached')).toBe('Al día');
     expect(statusLabel('stale')).toBe('Retrasado');
     expect(statusLabel('locked')).toBe('Requiere proveedor');
     expect(statusLabel('unavailable')).toBe('No disponible');

@@ -146,7 +146,7 @@ describe('Score de oportunidad · explicabilidad', () => {
     const r = computeOpportunityScore(con({ fearGreed: 8, fearGreedLabel: 'Miedo extremo' }));
     const sentimiento = r.bloques.find((b) => b.id === 'sentimiento')!;
     expect(sentimiento.inputs).toContainEqual({
-      label: 'Fear & Greed',
+      label: 'Miedo y codicia',
       value: '8',
       nota: 'Miedo extremo',
     });

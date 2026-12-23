@@ -4,29 +4,27 @@ import { cx, timeAgo } from '@/lib/format';
 // Etiqueta de frescura: la ÚNICA forma admitida de decirle al usuario cuánto se
 // puede fiar de un número.
 //
-// La regla que impone este componente es que la etiqueta describe la FRECUENCIA
-// REAL de la fuente, no lo reciente que sea nuestra última consulta. Un índice
-// que se publica una vez al día es "Diario" aunque acabemos de pedirlo hace dos
-// segundos; llamarlo "En vivo" sería mentir.
+// Un punto de color y «hace X», que es lo que se lee de un vistazo. Con palabra
+// solo cuando hay algo que decir:
 //
-//   En vivo     WebSocket abierto y recibiendo: cambia solo, al instante.
-//   Actualizado Consulta REST reciente de una fuente que sí cambia a menudo.
-//   Retrasado   La fuente va lenta o el último intento falló y seguimos con el
-//               dato anterior, que aún es válido.
-//   Diario      La fuente publica una vez al día (Fear & Greed, on-chain…).
-//   Caché       Estamos mostrando el último dato bueno porque la API falla.
-//   No disp.    No hay dato y no se inventa ninguno.
+//   ● En vivo        Verde, late: WebSocket abierto, cambia solo al instante.
+//   ● hace 5 min     Verde: el dato está al día para el ritmo de su fuente.
+//   ● Retrasado · …  Ámbar: la fuente falla o va lenta; es el último dato bueno.
+//   ● No disponible  Rojo: no hay dato y no se inventa ninguno.
+//
+// «Hace X» es la edad del DATO, no la de nuestra última consulta: un índice que
+// sale una vez al día dice «hace 1 d» aunque se acabe de pedir. Antes había seis
+// etiquetas («Actualizado», «Cacheado», «Diario», «consultado hace…») y dos
+// cuadros con su propia versión.
 // =============================================================================
 
-export type Freshness = 'vivo' | 'actualizado' | 'retrasado' | 'diario' | 'cache' | 'no-disponible';
+export type Freshness = 'vivo' | 'al-dia' | 'retrasado' | 'no-disponible';
 
 const STYLES: Record<Freshness, { label: string; dot: string; text: string }> = {
-  vivo: { label: 'En vivo', dot: 'bg-emerald-500', text: 'text-emerald-400' },
-  actualizado: { label: 'Actualizado', dot: 'bg-sky-500', text: 'text-sky-400' },
-  retrasado: { label: 'Retrasado', dot: 'bg-amber-500', text: 'text-amber-400' },
-  diario: { label: 'Diario', dot: 'bg-violet-400', text: 'text-violet-300' },
-  cache: { label: 'En caché', dot: 'bg-zinc-400', text: 'text-zinc-300' },
-  'no-disponible': { label: 'No disponible', dot: 'bg-red-500', text: 'text-red-400' },
+  vivo: { label: 'En vivo', dot: 'bg-emerald-500', text: 'text-emerald-700 dark:text-emerald-400' },
+  'al-dia': { label: 'Al día', dot: 'bg-emerald-500', text: 'text-muted' },
+  retrasado: { label: 'Retrasado', dot: 'bg-amber-500', text: 'text-amber-700 dark:text-amber-400' },
+  'no-disponible': { label: 'No disponible', dot: 'bg-red-500', text: 'text-red-700 dark:text-red-400' },
 };
 
 interface FreshnessTagProps {
@@ -35,21 +33,21 @@ interface FreshnessTagProps {
   at?: string | number | Date | null;
   /** Nombre de la fuente, para el título accesible. */
   source?: string;
-  /** Oculta el "hace X" y deja solo el estado. */
-  compact?: boolean;
   className?: string;
 }
 
-export function FreshnessTag({ freshness, at, source, compact, className }: FreshnessTagProps) {
+export function FreshnessTag({ freshness, at, source, className }: FreshnessTagProps) {
   const style = STYLES[freshness];
   const date = at == null ? null : at instanceof Date ? at : new Date(at);
-  const valid = date && !Number.isNaN(date.getTime());
-  // "En vivo" ya implica ahora mismo: añadir "hace un momento" sobra.
-  const showAge = !compact && valid && freshness !== 'vivo';
+  const valid = date != null && !Number.isNaN(date.getTime());
+  // «En vivo» ya implica ahora mismo: añadir «hace un momento» sobra.
+  const edad = valid && (freshness === 'al-dia' || freshness === 'retrasado') ? timeAgo(date) : null;
+  // Al día y con fecha, basta el punto verde: la palabra solo si no hay fecha.
+  const conPalabra = freshness !== 'al-dia' || edad == null;
 
   return (
     <span
-      className={cx('inline-flex items-center gap-1.5 text-xs', style.text, className)}
+      className={cx('inline-flex items-center gap-1.5 whitespace-nowrap text-xs', style.text, className)}
       title={source ? `Fuente: ${source}` : undefined}
     >
       <span
@@ -62,21 +60,33 @@ export function FreshnessTag({ freshness, at, source, compact, className }: Fres
         )}
         aria-hidden="true"
       />
-      <span className="font-semibold">{style.label}</span>
-      {showAge && <span className="text-muted">· {timeAgo(date!)}</span>}
+      {conPalabra && <span className="font-semibold">{style.label}</span>}
+      {edad && (
+        <span className="text-muted">
+          {conPalabra ? '· ' : <span className="sr-only">Dato de </span>}
+          {edad}
+        </span>
+      )}
     </span>
   );
 }
 
-/** Traduce el estado del envelope del backend a una etiqueta de frescura.
- *  `daily` fuerza "Diario" para fuentes que solo publican una vez al día. */
-export function freshnessFromStatus(
-  status: string | undefined,
-  options: { daily?: boolean } = {},
-): Freshness {
-  if (status === 'unavailable' || status == null) return 'no-disponible';
-  if (status === 'stale') return options.daily ? 'diario' : 'cache';
-  if (options.daily) return 'diario';
-  if (status === 'live' || status === 'cached') return 'actualizado';
-  return 'retrasado';
+/** Traduce el estado del envelope del backend a una etiqueta de frescura. */
+export function freshnessFromStatus(status: string | undefined): Freshness {
+  if (status === 'live' || status === 'cached') return 'al-dia';
+  if (status === 'stale') return 'retrasado';
+  return 'no-disponible';
+}
+
+/** Más de tres días sin dato nuevo ya no es el ritmo de una fuente diaria. */
+const TOPE_DIARIO_MS = 3 * 86_400_000;
+
+/**
+ * Para una fuente que publica una vez al día: aunque responda bien, si su último
+ * dato es de hace más de tres días, va retrasada.
+ */
+export function freshnessDiaria(status: string | undefined, observedAt: string | null | undefined): Freshness {
+  const base = freshnessFromStatus(status);
+  if (base !== 'al-dia' || !observedAt) return base;
+  return Date.now() - Date.parse(observedAt) > TOPE_DIARIO_MS ? 'retrasado' : base;
 }

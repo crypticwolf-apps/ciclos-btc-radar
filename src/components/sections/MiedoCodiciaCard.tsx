@@ -23,11 +23,12 @@ export function MiedoCodiciaCard({ data }: { data: MarketData }) {
   return (
     <CollapsibleCard
       id="miedo-codicia"
-      title="Fear & Greed Index"
-      subtitle="Sentimiento agregado del mercado (0 = pánico, 100 = euforia)"
-      info="Índice diario de alternative.me. Resume volatilidad, volumen, redes sociales y dominancia en un solo número: 0 es pánico y 100, euforia."
-      // La cifra va en la cabecera: es EL dato de la tarjeta y así se lee sin
-      // abrirla.
+      title="Miedo y codicia"
+      subtitle="Sentimiento del mercado · 0 = pánico, 100 = euforia"
+      info="El Fear & Greed Index, índice diario de alternative.me. Resume volatilidad, volumen, redes sociales y dominancia en un solo número: 0 es pánico y 100, euforia."
+      // La cifra, en la cabecera solo con la tarjeta plegada: abierta, justo
+      // debajo está la misma en grande.
+      badgeSoloCerrada
       badge={
         <span
           className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold"

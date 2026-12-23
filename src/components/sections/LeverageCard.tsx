@@ -26,13 +26,16 @@ import { dec } from '@/lib/numberEs';
 // canal no abre, se pierde esa cifra y el resto de la tarjeta sigue en pie.
 // =============================================================================
 
+/** Funding a 8 h (en %) a partir del cual mantener largos sale caro. */
+const FUNDING_ALTO = 0.03;
+
 /** Explica en una frase el estado del apalancamiento a partir de los datos. */
 function readLeverage(
   fundingPct8h: number | null,
   oiChange: number | null,
   longShort: number | null,
 ): { titular: string; detalle: string; tono: 'bull' | 'bear' | 'neutral' } {
-  const calienteLargos = fundingPct8h != null && fundingPct8h > 0.03;
+  const calienteLargos = fundingPct8h != null && fundingPct8h > FUNDING_ALTO;
   const calienteCortos = fundingPct8h != null && fundingPct8h < -0.01;
   const oiSube = oiChange != null && oiChange > 3;
   const oiBaja = oiChange != null && oiChange < -3;
@@ -111,7 +114,7 @@ export function LeverageCard({ data, vivo = true }: { data: MarketData; vivo?: b
           <FreshnessTag freshness="no-disponible" />
         ) : (
           <FreshnessTag
-            freshness={data.frescura.derivados?.reserva ? 'cache' : 'actualizado'}
+            freshness={data.frescura.derivados?.reserva ? 'retrasado' : 'al-dia'}
             at={data.frescura.derivados?.at ?? null}
             source={`${d.source} · perpetuos`}
           />
@@ -139,11 +142,13 @@ export function LeverageCard({ data, vivo = true }: { data: MarketData; vivo?: b
             <p className="mt-1 text-xs leading-relaxed text-secondary">{lectura.detalle}</p>
           </div>
 
-          <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <div className="mt-3 grid grid-cols-2 gap-2 xl:grid-cols-4">
             <Metric
               label="Funding (8 h)"
               value={fundingPct8h != null ? `${fundingPct8h >= 0 ? '+' : ''}${dec(fundingPct8h, 4)}%` : '—'}
-              tone={fundingPct8h == null ? 'neutral' : fundingPct8h >= 0 ? 'bull' : 'bear'}
+              // Que paguen unos u otros no es bueno ni malo; un coste alto para los
+              // largos, sí es riesgo (el mismo corte que la lectura de arriba).
+              tone={fundingPct8h != null && fundingPct8h > FUNDING_ALTO ? 'bear' : 'neutral'}
               hint={
                 fundingAnnualPct != null
                   ? `≈ ${dec(fundingAnnualPct, 1)}% anual · ${fundingPct8h! >= 0 ? 'pagan los largos' : 'pagan los cortos'}`
@@ -164,13 +169,8 @@ export function LeverageCard({ data, vivo = true }: { data: MarketData; vivo?: b
             <Metric
               label="Cambio 24 h"
               value={d.openInterestChange24hPct != null ? formatPercent(d.openInterestChange24hPct) : '—'}
-              tone={
-                d.openInterestChange24hPct == null
-                  ? 'neutral'
-                  : d.openInterestChange24hPct >= 0
-                    ? 'bull'
-                    : 'bear'
-              }
+              // Más contratos abiertos es más apalancamiento, no una buena señal.
+              tone="neutral"
               hint="contratos abiertos"
             />
             <Metric
@@ -263,8 +263,7 @@ function Liquidations({ liq }: { liq: Liquidaciones }) {
           <InfoTooltip text="Posiciones cerradas a la fuerza por el exchange al agotarse su garantía. Llegan en directo desde Binance, según ocurren. Si ese canal no abre (en algunos países y redes no lo hace) o aún no ha llegado ninguna, salen las últimas del perpetuo BTC-USDT de OKX, que se actualizan cada minuto." />
         </SubTitulo>
         {liq.respaldo ? (
-          // Compacta: cada fila ya dice cuándo fue, y con «hace X» la cabecera se partía en el móvil.
-          <FreshnessTag freshness="actualizado" compact source="OKX · últimas liquidaciones" />
+          <FreshnessTag freshness="al-dia" at={liq.at} source="OKX · últimas liquidaciones" />
         ) : liq.waiting ? (
           <span className="text-xs text-muted">Escuchando…</span>
         ) : liq.isLive ? (
@@ -287,11 +286,7 @@ function Liquidations({ liq }: { liq: Liquidaciones }) {
               key={l.id}
               className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs"
             >
-              <span
-                className={cx('shrink-0 font-semibold', l.side === 'SELL' ? 'text-bear' : 'text-bull')}
-              >
-                {l.side === 'SELL' ? 'Largos' : 'Cortos'}
-              </span>
+              <span className="shrink-0 font-semibold text-primary">{l.side === 'SELL' ? 'Largos' : 'Cortos'}</span>
               <span className="font-mono text-secondary">{formatCompactFromUsd(l.valueUsd)}</span>
               <span className="shrink-0 text-muted">{timeAgo(new Date(l.at))}</span>
             </li>
@@ -321,9 +316,9 @@ function Metric({
   const color = tone === 'bull' ? 'text-bull' : tone === 'bear' ? 'text-bear' : 'text-primary';
   return (
     <div className="min-w-0 rounded-xl border border-white/10 bg-white/5 p-2.5">
-      <p className="truncate text-[10px] leading-tight text-muted">{label}</p>
+      <p className="text-[10px] leading-tight text-muted">{label}</p>
       <p className={cx('truncate font-mono text-base font-bold tabular-nums', color)}>{value}</p>
-      {hint && <p className="mt-0.5 truncate text-[10px] leading-tight text-muted">{hint}</p>}
+      {hint && <p className="mt-0.5 text-[10px] leading-tight text-muted">{hint}</p>}
     </div>
   );
 }

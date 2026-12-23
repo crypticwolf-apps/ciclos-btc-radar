@@ -71,7 +71,7 @@ export function NetworkCard() {
           value={mempool ? formatNumberEs(mempool.pendingTx) : '—'}
           unit="transacciones"
           hint={congestion?.label}
-          valueClass={congestion?.tone}
+          hintClass={congestion?.tone}
         />
         <Tile
           label="Hashrate"
@@ -94,14 +94,8 @@ export function NetworkCard() {
               Próximo ajuste de dificultad
               <InfoTooltip text="Cada 2016 bloques (unas dos semanas) la red recalibra la dificultad para que los bloques sigan saliendo cada 10 minutos de media." />
             </span>
-            <span
-              className={cx(
-                'font-mono font-bold',
-                strength.nextAdjustmentPct >= 0 ? 'text-bull' : 'text-bear',
-              )}
-            >
-              {formatPercent(strength.nextAdjustmentPct)}
-            </span>
+            {/* Que la dificultad suba o baje no es bueno ni malo: sin verde ni rojo. */}
+            <span className="font-mono font-bold text-primary">{formatPercent(strength.nextAdjustmentPct)}</span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
             <div
@@ -124,22 +118,21 @@ function Tile({
   value,
   unit,
   hint,
-  valueClass,
+  hintClass,
 }: {
   label: string;
   value: string;
   unit: string;
   hint?: string;
-  valueClass?: string;
+  /** Color de la aclaración, si es una lectura buena o mala. */
+  hintClass?: string;
 }) {
   return (
     <div className="min-w-0 rounded-xl border border-white/10 bg-white/5 p-3">
-      <p className="truncate text-[10px] leading-tight text-muted">{label}</p>
-      <p className={cx('truncate font-mono text-lg font-bold tabular-nums text-primary', valueClass)}>
-        {value}
-      </p>
-      <p className="truncate text-[10px] leading-tight text-muted">{unit}</p>
-      {hint && <p className="mt-0.5 truncate text-[10px] leading-tight text-muted">{hint}</p>}
+      <p className="text-[10px] leading-tight text-muted">{label}</p>
+      <p className="truncate font-mono text-lg font-bold tabular-nums text-primary">{value}</p>
+      <p className="text-[10px] leading-tight text-muted">{unit}</p>
+      {hint && <p className={cx('mt-0.5 text-[10px] leading-tight', hintClass ? `font-semibold ${hintClass}` : 'text-muted')}>{hint}</p>}
     </div>
   );
 }

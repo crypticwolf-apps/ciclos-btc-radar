@@ -20,7 +20,7 @@ type Prefs = Record<Kind, boolean>;
 const OPCIONES: { id: Kind; label: string; detalle: string }[] = [
   { id: 'fase', label: 'Cambio de fase del ciclo', detalle: 'Acumulación, expansión, euforia, corrección…' },
   { id: 'altseason', label: 'Altseason cruza de tramo', detalle: 'Por ejemplo, de «Mercado mixto» a «Altseason probable»' },
-  { id: 'miedo', label: 'Miedo o codicia extremos', detalle: 'Fear & Greed en 20 o menos, o en 80 o más' },
+  { id: 'miedo', label: 'Miedo o codicia extremos', detalle: 'El índice en 20 o menos, o en 80 o más' },
 ];
 const PREFS_KEY = 'ciclos-alertas-prefs';
 const DEFAULT_PREFS: Prefs = { fase: true, altseason: true, miedo: true };

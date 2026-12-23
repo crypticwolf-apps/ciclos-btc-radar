@@ -13,8 +13,9 @@ import { useCurrency } from '@/contexts/CurrencyContext';
 import { useLiveSpot } from '@/hooks/useRealtime';
 import { useEnVista } from '@/hooks/useEnVista';
 import { ChartCard } from '@/components/ui/Card';
-import { FreshnessTag } from '@/components/ui/FreshnessTag';
-import { formatDateEs } from '@/lib/format';
+import { FreshnessTag, freshnessDiaria } from '@/components/ui/FreshnessTag';
+import { SERIE_AZUL, SERIE_VIOLETA } from '@/lib/coloresSerie';
+import { cx, formatDateEs } from '@/lib/format';
 import { ChartTooltip } from '@/components/charts/ChartTooltip';
 import { Building2, Users, TrendingDown } from 'lucide-react';
 import { CuadroNoDisponible } from '@/components/ui/CuadroNoDisponible';
@@ -68,12 +69,12 @@ export function SmartMoneySection({ data }: SectionProps) {
   return (
     <ChartCard
       title="Divergencia on-chain"
-      subtitle={`${proxy.titulo} (ballenas) frente a direcciones activas (retail), indexados a 100 · dato diario${flow ? `, último día: ${formatDateEs(flow.observedAt)}` : ''}`}
+      subtitle={`${proxy.titulo} (ballenas) frente a direcciones activas (retail), indexados a 100${flow ? ` · hasta el ${formatDateEs(flow.observedAt)}` : ''}`}
       info={`Series DIARIAS de ${fuente}: la fuente publica un dato al día y el servidor lo revisa cada hora; si una fuente se queda atrás, se usa la otra. 🐋 = ${proxy.info} (media móvil de 30 días); 👤 = direcciones activas (media de 14 días); un punto por semana, y el precio de cada punto es el de su mismo día${reciente ? ' (en el último, el de ahora)' : ''}. Cuando las dos líneas se separan mientras el precio cae, suele reflejar monedas pasando de manos débiles a manos fuertes.`}
       badge={
         flow ? (
           <FreshnessTag
-            freshness={flow.reserva ? 'cache' : 'diario'}
+            freshness={freshnessDiaria(flow.reserva ? 'stale' : 'live', flow.observedAt)}
             at={flow.observedAt}
             source={`${fuente} · un dato al día`}
           />
@@ -84,22 +85,25 @@ export function SmartMoneySection({ data }: SectionProps) {
       <div className="grid gap-2 sm:grid-cols-3 sm:gap-3">
         <SignalCard
           icon={<Building2 size={16} />}
-          color="#22c55e"
+          color={SERIE_AZUL}
           title="Acumulación institucional"
+          tono={signals.acumulacion.tono}
           status={signals.acumulacion.status}
           detail={signals.acumulacion.detail}
         />
         <SignalCard
           icon={<Users size={16} />}
-          color="#ef4444"
+          color={SERIE_VIOLETA}
           title="Pánico retail"
+          tono={signals.retail.tono}
           status={signals.retail.status}
           detail={signals.retail.detail}
         />
         <SignalCard
           icon={<TrendingDown size={16} />}
-          color="#f59e0b"
+          color={SERIE_AZUL}
           title="Distribución"
+          tono={signals.distribucion.tono}
           status={signals.distribucion.status}
           detail={signals.distribucion.detail}
         />
@@ -155,8 +159,8 @@ const MARGEN = { top: 16, right: 16, left: 4, bottom: 8 };
 const TICK = { fill: 'var(--text-muted)', fontSize: 11 };
 const DOMINIO_INDICE: [number, number] = [40, 140];
 const DOMINIO_PRECIO: ['auto', 'auto'] = ['auto', 'auto'];
-const PUNTO_BALLENAS = { fill: '#22c55e', r: 4 };
-const PUNTO_RETAIL = { fill: '#ef4444', r: 4 };
+const PUNTO_BALLENAS = { fill: SERIE_AZUL, r: 4 };
+const PUNTO_RETAIL = { fill: SERIE_VIOLETA, r: 4 };
 const PUNTO_PRECIO = { fill: '#f59e0b', r: 3 };
 
 // Sin animación de entrada: con un precio nuevo cada medio segundo volvía a
@@ -175,8 +179,8 @@ const DivergenceChart = memo(function DivergenceChart({
         titleKey="period"
         renderBody={(d) => (
           <div className="space-y-0.5 text-sm">
-            <p className="text-bull">🐋 Ballenas: {String(d.whaleBalance)}%</p>
-            <p className="text-bear">👤 Retail: {String(d.retailBalance)}%</p>
+            <p style={{ color: SERIE_AZUL }}>🐋 Ballenas: {String(d.whaleBalance)}%</p>
+            <p style={{ color: SERIE_VIOLETA }}>👤 Retail: {String(d.retailBalance)}%</p>
             <p className="text-btc">
               {d.current ? 'Precio ahora' : 'Precio'}: {formatFromUsd(Number(d.price) * 1000)}
             </p>
@@ -198,8 +202,8 @@ const DivergenceChart = memo(function DivergenceChart({
               sale del gráfico cuando BTC pasa de 140.000. */}
           <YAxis yAxisId="precio" hide domain={DOMINIO_PRECIO} />
           <Tooltip content={tooltip} />
-          <Line yAxisId="indice" type="monotone" dataKey="whaleBalance" name="Ballenas" stroke="#22c55e" strokeWidth={2.5} dot={PUNTO_BALLENAS} isAnimationActive={false} />
-          <Line yAxisId="indice" type="monotone" dataKey="retailBalance" name="Retail" stroke="#ef4444" strokeWidth={2.5} dot={PUNTO_RETAIL} isAnimationActive={false} />
+          <Line yAxisId="indice" type="monotone" dataKey="whaleBalance" name="Ballenas" stroke={SERIE_AZUL} strokeWidth={2.5} dot={PUNTO_BALLENAS} isAnimationActive={false} />
+          <Line yAxisId="indice" type="monotone" dataKey="retailBalance" name="Retail" stroke={SERIE_VIOLETA} strokeWidth={2.5} dot={PUNTO_RETAIL} isAnimationActive={false} />
           <Line yAxisId="precio" type="monotone" dataKey="price" name="Precio" stroke="#f59e0b" strokeWidth={2} strokeDasharray="5 5" dot={PUNTO_PRECIO} isAnimationActive={false} />
         </LineChart>
       </ResponsiveContainer>
@@ -212,8 +216,8 @@ const DivergenceChart = memo(function DivergenceChart({
 /** Qué es cada línea: sin leyenda, tres colores sin nombre. */
 function Leyenda({ ballenas }: { ballenas: string }) {
   const items = [
-    { color: '#22c55e', texto: 'Ballenas', detalle: ballenas },
-    { color: '#ef4444', texto: 'Retail', detalle: 'direcciones activas' },
+    { color: SERIE_AZUL, texto: 'Ballenas', detalle: ballenas },
+    { color: SERIE_VIOLETA, texto: 'Retail', detalle: 'direcciones activas' },
     { color: '#f59e0b', texto: 'Precio de BTC', detalle: 'escala propia', discontinua: true },
   ];
   return (
@@ -231,8 +235,12 @@ function Leyenda({ ballenas }: { ballenas: string }) {
   );
 }
 
+/** Si el estado juega a favor, en contra o ni una cosa ni la otra. */
+type TonoSenal = 'favor' | 'contra' | 'neutral';
+
 interface SignalState {
   status: string;
+  tono: TonoSenal;
   detail: string;
 }
 
@@ -258,24 +266,24 @@ function deriveSignals(
 
   const acumulacion: SignalState =
     whaleChg >= 3
-      ? { status: 'Activa', detail: `Crecen las ${ballenas === 'salidas de los exchanges' ? 'salidas de los exchanges' : 'transferencias grandes'}: manos fuertes activas.` }
+      ? { status: 'Activa', tono: 'favor', detail: `Crecen las ${ballenas === 'salidas de los exchanges' ? 'salidas de los exchanges' : 'transferencias grandes'}: manos fuertes activas.` }
       : whaleChg <= -3
-        ? { status: 'Débil', detail: 'Menos movimiento de grandes tenedores en la ventana.' }
-        : { status: 'Neutral', detail: 'Actividad de grandes transferencias estable.' };
+        ? { status: 'Débil', tono: 'contra', detail: 'Menos movimiento de grandes tenedores en la ventana.' }
+        : { status: 'Neutral', tono: 'neutral', detail: 'Actividad de grandes transferencias estable.' };
 
   const retail: SignalState =
     retailChg <= -3
-      ? { status: 'Elevado', detail: 'Caen las direcciones activas: el retail se retira.' }
+      ? { status: 'Elevado', tono: 'contra', detail: 'Caen las direcciones activas: el retail se retira.' }
       : retailChg >= 3
-        ? { status: 'Bajo', detail: 'Suben las direcciones activas: vuelve el minorista.' }
-        : { status: 'Moderado', detail: 'Participación minorista sin grandes cambios.' };
+        ? { status: 'Bajo', tono: 'favor', detail: 'Suben las direcciones activas: vuelve el minorista.' }
+        : { status: 'Moderado', tono: 'neutral', detail: 'Participación minorista sin grandes cambios.' };
 
   const distribucion: SignalState =
     whaleChg <= -3
-      ? { status: 'Alta', detail: 'Señales de salida de manos fuertes.' }
+      ? { status: 'Alta', tono: 'contra', detail: 'Señales de salida de manos fuertes.' }
       : whaleChg >= 3
-        ? { status: 'Baja', detail: 'Pocas señales de venta masiva de manos fuertes.' }
-        : { status: 'Media', detail: 'Sin sesgo claro de acumulación ni distribución.' };
+        ? { status: 'Baja', tono: 'favor', detail: 'Pocas señales de venta masiva de manos fuertes.' }
+        : { status: 'Media', tono: 'neutral', detail: 'Sin sesgo claro de acumulación ni distribución.' };
 
   if (live) {
     acumulacion.detail = `On-chain: ${pct(whaleChg)} en ${ballenas} (ventana reciente).`;
@@ -285,16 +293,25 @@ function deriveSignals(
   return { acumulacion, retail, distribucion };
 }
 
+const CHAPA: Record<TonoSenal, string> = {
+  favor: 'border-bull/40 bg-bull/10 text-emerald-700 dark:text-bull',
+  contra: 'border-bear/40 bg-bear/10 text-red-700 dark:text-bear',
+  neutral: 'border-white/15 bg-white/5 text-secondary',
+};
+
 function SignalCard({
   icon,
   color,
   title,
+  tono,
   status,
   detail,
 }: {
   icon: React.ReactNode;
+  /** El de su línea en el gráfico. */
   color: string;
   title: string;
+  tono: TonoSenal;
   status: string;
   detail: string;
 }) {
@@ -303,14 +320,9 @@ function SignalCard({
       <div className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-primary">
           <span className="shrink-0" style={{ color }}>{icon}</span>
-          <span className="truncate">{title}</span>
+          <span className="leading-tight">{title}</span>
         </span>
-        <span
-          className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold"
-          style={{ background: `${color}1f`, color, border: `1px solid ${color}44` }}
-        >
-          {status}
-        </span>
+        <span className={cx('shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold', CHAPA[tono])}>{status}</span>
       </div>
       <p className="mt-1.5 text-[11px] leading-snug text-muted">{detail}</p>
     </div>

@@ -184,7 +184,7 @@ function PhaseHistoryCard({ h, actual }: { h: PhaseHistory; actual?: Actual }) {
       title="La fase del ciclo, día a día"
       titleClassName="text-primary"
       subtitle={`Desde ${dia(h.desde)} · hoy: ${PHASES[hoy.fase]?.nombre ?? hoy.fase}`}
-      info="Cada día calculado con las mismas reglas que la fase de hoy y los datos de ese día: caída desde el máximo (mejor cierre hasta entonces), tendencia frente a la media de 30 días, RSI de 14 días y Fear & Greed. Empieza en febrero de 2018 porque es cuando empieza el índice de miedo y codicia."
+      info="Cada día calculado con las mismas reglas que la fase de hoy y los datos de ese día: caída desde el máximo (mejor cierre hasta entonces), tendencia frente a la media de 30 días, RSI de 14 días e índice de miedo y codicia. Empieza en febrero de 2018, como ese índice."
     >
       <div className="space-y-3">
         <SegmentedControl options={RANGOS} value={rango} onChange={setRango} size="sm" />
@@ -293,7 +293,7 @@ function ScoreCard({ days, bloquesHoy }: { days: DailySnapshot[]; bloquesHoy: Op
       }
       info={
         reconstruidos > 0
-          ? 'Un punto por día, calculado igual que el termómetro con lo que se sabía ese día: precio, MVRV, Fear & Greed y liquidez (stablecoins, liquidez de la Fed y M2, desde el día en que se publicaron). Derivados y red no tienen historia gratuita, así que en los días pasados su peso se reparte entre los demás bloques; el punto de hoy es el del termómetro, con los siete. Los cambios a 7 y 30 días comparan con los mismos bloques a los dos lados. Se rehace sola cada pocas horas.'
+          ? 'Un punto por día, calculado igual que el termómetro con lo que se sabía ese día: precio, MVRV, miedo y codicia, y liquidez (stablecoins, liquidez de la Fed y M2, desde el día en que se publicaron). Derivados y red no tienen historia gratuita, así que en los días pasados su peso se reparte entre los demás bloques; el punto de hoy es el del termómetro, con los siete. Los cambios a 7 y 30 días comparan con los mismos bloques a los dos lados. Se rehace sola cada pocas horas.'
           : 'Un punto por día con la temperatura de ese día, calculada igual que el termómetro.'
       }
     >

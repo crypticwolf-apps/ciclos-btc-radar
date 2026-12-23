@@ -95,7 +95,7 @@ export function detectPhase(args: {
     { label: 'Desde el ATH', valor: dd == null ? 'sin dato' : fmtPct(dd) },
     { label: 'Tendencia', valor: tendencia ?? 'sin dato' },
     { label: 'RSI 14 d', valor: rsi == null ? 'sin dato' : String(Math.round(rsi)) },
-    { label: 'Fear & Greed', valor: fearGreed == null ? 'sin dato' : String(fearGreed) },
+    { label: 'Miedo y codicia', valor: fearGreed == null ? 'sin dato' : String(fearGreed) },
   ];
 
   const { id, motivo } = phaseRule({ dd, tendencia, rsi, fearGreed });

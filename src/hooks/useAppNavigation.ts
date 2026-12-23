@@ -105,8 +105,10 @@ export function scrollToAnchor(id: string) {
   const colocar = () => {
     if (!movido) document.getElementById(id)?.scrollIntoView({ behavior: 'instant', block: 'start' });
   };
-  // Hasta 8 s para aparecer: la primera vez, la hoja espera a los datos.
-  const limite = Date.now() + 8000;
+  // Hasta 20 s para aparecer: la primera vez, la hoja espera a los datos y monta
+  // los cuadros de uno en uno; con 8 s, en un equipo lento el enlace se quedaba
+  // arriba. Si el usuario toca la página, se suelta antes.
+  const limite = Date.now() + 20_000;
   const buscar = () => {
     if (movido) return soltar();
     const el = document.getElementById(id);

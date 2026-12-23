@@ -77,7 +77,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       probe('Precio BTC', 'coingecko', getMarketSummary),
       probe('Mercado global', 'coingecko:global', getGlobal),
       probe('Técnicos (Coin Metrics)', 'coinmetrics:technicals', getTechnicalIndicators),
-      probe('Fear & Greed (alternative.me)', 'alternative.me', getFearGreed),
+      probe('Miedo y codicia (alternative.me)', 'alternative.me', getFearGreed),
       probe('Ciclo on-chain (Coin Metrics)', 'coinmetrics', getCycleOnchain),
       probe('Liquidez stablecoins (DefiLlama)', 'defillama', getStablecoinLiquidity),
       probe('Altura de bloque y halving', 'mempool.space', getHalvingProgress),

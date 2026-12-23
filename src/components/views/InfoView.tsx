@@ -23,10 +23,8 @@ import { PHASES as BTC_PHASES } from '@/data/phases';
 
 const FRESHNESS: { state: Freshness; meaning: string }[] = [
   { state: 'vivo', meaning: 'Canal abierto: el número cambia solo, al instante.' },
-  { state: 'actualizado', meaning: 'Consulta reciente a una fuente que cambia a menudo.' },
-  { state: 'retrasado', meaning: 'La fuente va lenta; se muestra el último dato válido.' },
-  { state: 'diario', meaning: 'La fuente publica una vez al día. Es su ritmo real, no un retraso.' },
-  { state: 'cache', meaning: 'La API falla y se enseña el último dato bueno, con su fecha.' },
+  { state: 'al-dia', meaning: 'Punto verde y «hace X»: el dato está al día para el ritmo de su fuente. Uno que se publica una vez al día dirá «hace 1 d», y es lo normal.' },
+  { state: 'retrasado', meaning: 'La fuente falla o va lenta: se enseña el último dato bueno, con su edad.' },
   { state: 'no-disponible', meaning: 'No hay dato. No se inventa ninguno ni se sustituye por un cero.' },
 ];
 
@@ -58,22 +56,22 @@ const GLOSSARY: { term: string; definition: string }[] = [
   {
     term: 'Miedo y codicia',
     definition:
-      'Índice de sentimiento del mercado de 0 (pánico) a 100 (euforia). Se publica una vez al día.',
+      'Índice de sentimiento del mercado de 0 (pánico) a 100 (euforia), en inglés Fear & Greed Index. Se publica una vez al día.',
   },
   {
     term: 'MVRV',
     definition:
-      'Capitalización de mercado dividida entre la capitalización realizada (lo que costó de media cada moneda la última vez que se movió). Por encima de 3 el mercado acumula mucha ganancia latente; por debajo de 1 cotiza bajo su coste medio.',
+      'Capitalización de mercado dividida entre la capitalización realizada (lo que costó de media cada moneda la última vez que se movió). Por debajo de 1 cotiza bajo su coste medio; en 2 vale el doble de lo que costó, y por encima de 3,5 suele estar sobrecalentado.',
   },
   {
     term: 'NUPL',
     definition:
-      'Beneficio no realizado del conjunto del mercado, derivado del MVRV por identidad matemática (1 − 1/MVRV). No es una estimación aparte.',
+      'Beneficio no realizado del conjunto del mercado, derivado del MVRV por identidad matemática (1 − 1/MVRV). No es una estimación aparte. Negativo, el mercado pierde de media; por encima del 75%, euforia.',
   },
   {
     term: 'Puell Multiple',
     definition:
-      'Ingresos diarios de los mineros frente a su media de un año. Muy bajo indica mineros exprimidos (suelos históricos); muy alto, emisión muy rentable.',
+      'Ingresos diarios de los mineros frente a su media de un año. En 1 ingresan lo mismo que su media. Por debajo de 0,5, mineros exprimidos (suelos históricos); por encima de 4, emisión muy rentable.',
   },
   {
     term: 'Liquidez en stablecoins',
@@ -192,10 +190,10 @@ const SOURCES: { block: string; detail: string }[] = [
 // Reglas del detector de fase (services/cycleDetector.ts), en el mismo orden en
 // que se evalúan: gana la primera que se cumple.
 const BTC_PHASE_RULES: { id: keyof typeof BTC_PHASES; regla: string }[] = [
-  { id: 'capitulacion', regla: 'RSI por debajo de 30, Fear & Greed en 15 o menos y caída de más del 35% desde el máximo.' },
+  { id: 'capitulacion', regla: 'RSI por debajo de 30, miedo y codicia en 15 o menos, y caída de más del 35% desde el máximo.' },
   { id: 'correccion', regla: 'Caída de más del 25% desde el máximo con la tendencia bajista.' },
   { id: 'recuperacion', regla: 'Caída de más del 15%, tendencia que ya no es bajista y RSI por debajo de 45.' },
-  { id: 'euforia', regla: 'A menos de un 10% del máximo, Fear & Greed de 75 o más y RSI por encima de 70.' },
+  { id: 'euforia', regla: 'A menos de un 10% del máximo, miedo y codicia en 75 o más, y RSI por encima de 70.' },
   { id: 'expansion-avanzada', regla: 'A menos de un 10% del máximo con tendencia alcista.' },
   { id: 'expansion-temprana', regla: 'Tendencia alcista, aún lejos del máximo.' },
   { id: 'acumulacion', regla: 'Ninguna de las anteriores: mercado lateral tras la caída.' },
@@ -370,7 +368,7 @@ const READINGS = [
       'Cuando la línea de las ballenas y la del retail se separan mientras el precio cae, suele reflejar monedas pasando de manos débiles a manos fuertes. Los dos indicadores son aproximaciones: valor grande liquidado y direcciones activas, no carteras identificadas.',
   },
   {
-    block: 'RSI y Fear & Greed',
+    block: 'RSI, y miedo y codicia',
     reading:
       'El miedo extremo no marca el suelo exacto, pero históricamente ha estado más cerca de los suelos que de los techos. Un RSI por debajo de 30 dice que la caída ha sido rápida, no que esté terminada: mira el retorno del año siguiente de cada señal pasada, incluidos los que salieron en rojo.',
   },
@@ -448,15 +446,15 @@ export function InfoView() {
               decisión y el riesgo son tuyos.
             </p>
           </Section>
-          <Section title="Cómo se lee la frescura de un dato" subtitle="Las seis etiquetas">
+          <Section title="Cómo se lee la frescura de un dato" subtitle="Las cuatro etiquetas">
             <p>
-              La etiqueta describe la frecuencia REAL de la fuente, no lo reciente que sea la última
-              consulta. Un índice que se publica una vez al día es «Diario» aunque se acabe de pedir.
+              «Hace X» es la edad del dato, no la de la última consulta: un índice que se publica una
+              vez al día dice «hace 1 d» aunque se acabe de pedir. El color dice si te puedes fiar.
             </p>
             <ul className="space-y-2">
               {FRESHNESS.map((f) => (
                 <li key={f.state} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                  <FreshnessTag freshness={f.state} compact />
+                  <FreshnessTag freshness={f.state} />
                   <span className="min-w-0 flex-1 text-xs leading-relaxed text-muted">
                     {f.meaning}
                   </span>
@@ -510,7 +508,7 @@ export function InfoView() {
           <Section title="Fase del ciclo de Bitcoin" subtitle="Cómo se decide, y por qué cambia sola">
             <p>
               La fase no es un texto fijo: se recalcula cada vez que llegan datos nuevos con la caída
-              desde el máximo histórico, la tendencia, el RSI de 14 días y el Fear &amp; Greed. Las
+              desde el máximo histórico, la tendencia, el RSI de 14 días y el índice de miedo y codicia. Las
               reglas se evalúan en este orden y gana la primera que se cumple; una regla a la que le
               falta un dato no se evalúa, en vez de rellenarlo.
             </p>
@@ -590,9 +588,9 @@ export function InfoView() {
             <p>
               En Temperatura hay dos tarjetas de evolución. «La fase del ciclo, día a día»
               reconstruye la fase de cada día desde febrero de 2018 con las mismas reglas y los datos de
-              ese día (caída desde el mejor cierre hasta entonces, tendencia, RSI y Fear &amp; Greed,
+              ese día (caída desde el mejor cierre hasta entonces, tendencia, RSI, y miedo y codicia,
               que empieza en 2018). «Evolución de la temperatura» reconstruye los dos últimos años día
-              a día con lo que se sabía cada día: precio, MVRV, Fear &amp; Greed y liquidez
+              a día con lo que se sabía cada día: precio, MVRV, miedo y codicia, y liquidez
               (stablecoins, liquidez neta de la Fed y M2, cada una desde el día en que se publicó).
               Derivados y red no tienen historia gratuita, así que en los días pasados su peso se
               reparte entre los demás; el punto de hoy es el del termómetro, con los siete bloques, y

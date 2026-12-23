@@ -38,7 +38,7 @@ export function MarketPressureCard({ vivo = true }: { vivo?: boolean } = {}) {
           <FreshnessTag freshness="no-disponible" source="libro de órdenes" />
         ) : (
           <FreshnessTag
-            freshness={pressure.stale ? 'cache' : 'actualizado'}
+            freshness={pressure.stale ? 'retrasado' : 'al-dia'}
             at={pressure.at}
             source={data ? `${data.source} · libro de órdenes` : 'libro de órdenes'}
           />
@@ -110,7 +110,7 @@ export function MarketPressureCard({ vivo = true }: { vivo?: boolean } = {}) {
               label="Mejor compra"
               // En directo (Binance); si ese canal no abre, la del libro que lee el servidor.
               value={mejorCompra != null ? formatFromUsd(mejorCompra) : '—'}
-              tone="bull"
+              tone="neutral"
               hint={mejorVenta != null ? `Venta ${formatFromUsd(mejorVenta)}` : undefined}
               className="col-span-2 sm:col-span-1"
             />
@@ -137,9 +137,9 @@ function Tile({
   const color = tone === 'bull' ? 'text-bull' : tone === 'bear' ? 'text-bear' : 'text-primary';
   return (
     <div className={cx('min-w-0 rounded-xl border border-white/10 bg-white/5 p-3', className)}>
-      <p className="truncate text-[11px] text-muted">{label}</p>
+      <p className="text-[11px] leading-tight text-muted">{label}</p>
       <p className={cx('truncate font-mono text-lg font-bold tabular-nums', color)}>{value}</p>
-      {hint && <p className="mt-0.5 truncate text-[10px] leading-tight text-muted">{hint}</p>}
+      {hint && <p className="mt-0.5 text-[10px] leading-tight text-muted">{hint}</p>}
     </div>
   );
 }

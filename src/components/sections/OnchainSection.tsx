@@ -1,12 +1,15 @@
 import { Activity, Gauge, Layers } from 'lucide-react';
 import { useOnchainMetrics } from '@/hooks/useOnchainMetrics';
 import type { CycleOnchain, OnchainMetric, StablecoinLiquidity } from '@/types/onchain';
-import { statusLabel, type SourceMeta } from '@/types/api';
+import type { SourceMeta } from '@/types/api';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { CollapsibleCard } from '@/components/ui/Collapsible';
 import { Skeleton } from '@/components/ui/LoadingSkeleton';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
-import { cx, formatNumberEs, formatPercent, timeAgo, formatDateEs } from '@/lib/format';
+import { FreshnessTag, freshnessDiaria } from '@/components/ui/FreshnessTag';
+import { BarraZonas, type ZonaColor } from '@/components/ui/BarraZonas';
+import { TRAMOS, type Tramo } from '@/components/ui/TermometroCristal';
+import { cx, formatNumberEs, formatPercent, formatDateEs } from '@/lib/format';
 import { dec } from '@/lib/numberEs';
 import { CuadroNoDisponible } from '@/components/ui/CuadroNoDisponible';
 
@@ -30,14 +33,6 @@ const DEFINICIONES: Record<string, string> = {
   supply: 'Bitcoins en circulación, de un máximo de 21 millones.',
 };
 
-const STATUS_DOT: Record<string, string> = {
-  live: 'bg-emerald-500',
-  cached: 'bg-sky-500',
-  stale: 'bg-amber-500',
-  unavailable: 'bg-red-500',
-  locked: 'bg-zinc-500',
-};
-
 function fmtValue(m: OnchainMetric): string {
   switch (m.unit) {
     case 'EH/s':
@@ -51,18 +46,10 @@ function fmtValue(m: OnchainMetric): string {
   }
 }
 
-function FreshnessBadge({ meta, daily }: { meta: SourceMeta | undefined; daily?: boolean }) {
+/** Son fuentes diarias: «hace X» es la edad del dato, no la de la última consulta. */
+function Frescura({ meta, observedAt }: { meta: SourceMeta | undefined; observedAt: string | undefined }) {
   if (!meta) return null;
-  // Un dato diario no se anuncia como "en vivo" aunque la petición sea reciente.
-  const label = daily && (meta.status === 'live' || meta.status === 'cached') ? 'Diario' : statusLabel(meta.status);
-  const ago = meta.fetchedAt ? ` · consultado ${timeAgo(new Date(meta.fetchedAt))}` : '';
-  return (
-    <span className="inline-flex items-center gap-1.5 text-xs text-muted" title={`Fuente: ${meta.provider}`}>
-      <span className={cx('h-2 w-2 rounded-full', STATUS_DOT[meta.status] ?? 'bg-zinc-500')} aria-hidden="true" />
-      {label}
-      {ago}
-    </span>
-  );
+  return <FreshnessTag freshness={freshnessDiaria(meta.status, observedAt)} at={observedAt} source={`${meta.provider} · un dato al día`} />;
 }
 
 function MetricTile({ m }: { m: OnchainMetric }) {
@@ -81,7 +68,8 @@ function MetricTile({ m }: { m: OnchainMetric }) {
           {fmtValue(m)}
         </span>
         {m.changePct != null && (
-          <span className={cx('font-mono text-[11px]', m.changePct >= 0 ? 'text-bull' : 'text-bear')}>
+          // Más uso de la red es bueno; que circulen más bitcoins, ni bueno ni malo.
+          <span className={cx('font-mono text-[11px]', m.id === 'supply' ? 'text-muted' : m.changePct >= 0 ? 'text-bull' : 'text-bear')}>
             {formatPercent(m.changePct)}
           </span>
         )}
@@ -93,18 +81,33 @@ function MetricTile({ m }: { m: OnchainMetric }) {
   );
 }
 
-/** Barra de posición de una métrica dentro de un rango histórico conocido. */
-function RangeBar({ value, min, max, zones }: { value: number; min: number; max: number; zones: string }) {
-  const pct = Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
-  return (
-    <div className="mt-2">
-      <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
-        <div className="h-full rounded-full bg-btc transition-[width] duration-500" style={{ width: `${pct}%` }} />
-      </div>
-      <p className="mt-1.5 text-[10px] leading-tight text-muted">{zones}</p>
-    </div>
-  );
-}
+// Las zonas de cada métrica, con los colores del termómetro: del azul de lo más
+// favorable al rojo del riesgo. Los cortes son los que explica Información.
+const [AZUL, VERDE, , NARANJA, ROJO] = TRAMOS as readonly [Tramo, Tramo, Tramo, Tramo, Tramo];
+/** Los cortes, sin decimales de más: «1», «3,5». */
+const corte = (v: number) => formatNumberEs(v, 1);
+const zona = (t: Tramo, nombre: string, hasta: number): ZonaColor => ({ nombre, hasta, color: t.color, claro: t.claro, oscuro: t.oscuro });
+
+/** 1 = el mercado vale lo que costó; 2, el doble. */
+const ZONAS_MVRV = [
+  zona(AZUL, 'Bajo su coste medio', 1),
+  zona(VERDE, 'Ganancia moderada', 2),
+  zona(NARANJA, 'Ganancia alta', 3.5),
+  zona(ROJO, 'Sobrecalentado', 5),
+];
+const ZONAS_NUPL = [
+  zona(AZUL, 'En pérdidas de media', 0),
+  zona(VERDE, 'Ganancia moderada', 0.5),
+  zona(NARANJA, 'Ganancia alta', 0.75),
+  zona(ROJO, 'Euforia', 1),
+];
+/** 1 = lo que ingresan los mineros de media en un año. */
+const ZONAS_PUELL = [
+  zona(AZUL, 'Mineros exprimidos', 0.5),
+  zona(VERDE, 'Ingresos bajo la media', 1),
+  zona(NARANJA, 'Ingresos sobre la media', 4),
+  zona(ROJO, 'Emisión muy rentable', 8),
+];
 
 function CycleValuation({ cycle, meta }: { cycle: CycleOnchain; meta: SourceMeta | undefined }) {
   const { formatCompactFromUsd } = useCurrency();
@@ -113,7 +116,7 @@ function CycleValuation({ cycle, meta }: { cycle: CycleOnchain; meta: SourceMeta
       title="Valoración del ciclo"
       icon={<Gauge size={20} aria-hidden="true" />}
       info="Compara el precio de mercado con el precio al que se movieron por última vez las monedas. Ayuda a situar el ciclo, pero no predice el precio."
-      badge={<FreshnessBadge meta={meta} daily />}
+      badge={<Frescura meta={meta} observedAt={cycle.observedAt} />}
     >
 
       <div className="grid grid-cols-2 gap-2 sm:gap-3">
@@ -123,7 +126,7 @@ function CycleValuation({ cycle, meta }: { cycle: CycleOnchain; meta: SourceMeta
             <InfoTooltip text="Capitalización de mercado dividida entre la capitalización realizada. Por debajo de 1 el mercado cotiza bajo su coste medio; por encima de 3,5 suele indicar sobrecalentamiento." />
           </div>
           <div className="mt-0.5 font-mono text-[clamp(0.9rem,4vw,1.5rem)] font-bold text-primary">{dec(cycle.mvrv, 2)}</div>
-          <RangeBar value={cycle.mvrv} min={0.5} max={4} zones="0,5 — suelo histórico · 1 — coste medio · 3,5+ — sobrecalentado" />
+          <BarraZonas valor={cycle.mvrv} min={0.3} zonas={ZONAS_MVRV} formato={corte} />
         </div>
 
         <div className="rounded-xl border border-white/10 bg-white/5 p-3">
@@ -134,7 +137,7 @@ function CycleValuation({ cycle, meta }: { cycle: CycleOnchain; meta: SourceMeta
           <div className="mt-0.5 font-mono text-[clamp(0.9rem,4vw,1.5rem)] font-bold text-primary">
             {dec(cycle.nupl * 100, 1)}%
           </div>
-          <RangeBar value={cycle.nupl} min={-0.3} max={0.75} zones="Negativo — capitulación · 0,5+ — euforia histórica" />
+          <BarraZonas valor={cycle.nupl} min={-0.5} zonas={ZONAS_NUPL} formato={(v) => `${corte(v * 100)}%`} />
         </div>
 
         <div className="rounded-xl border border-white/10 bg-white/5 p-3">
@@ -162,13 +165,13 @@ function CycleValuation({ cycle, meta }: { cycle: CycleOnchain; meta: SourceMeta
           ) : (
             <>
               <div className="mt-0.5 font-mono text-[clamp(0.9rem,4vw,1.5rem)] font-bold text-primary">{dec(cycle.puell, 2)}</div>
-              <RangeBar value={cycle.puell} min={0.3} max={4} zones="&lt;0,5 — mineros exprimidos · &gt;4 — emisión muy rentable" />
+              <BarraZonas valor={cycle.puell} min={0.2} zonas={ZONAS_PUELL} formato={corte} />
             </>
           )}
         </div>
       </div>
 
-      <p className="mt-3 text-[11px] text-muted">Dato diario del {formatDateEs(cycle.observedAt)}.</p>
+      <p className="mt-3 text-[11px] text-muted">Se publica una vez al día; el último dato es del {formatDateEs(cycle.observedAt)}.</p>
     </CollapsibleCard>
   );
 }
@@ -189,7 +192,7 @@ function LiquidityCard({ liquidity, meta }: { liquidity: StablecoinLiquidity; me
       title="Liquidez en stablecoins"
       icon={<Layers size={20} aria-hidden="true" />}
       info="Capital en stablecoins ancladas al dólar. Su expansión suele acompañar a fases de entrada de dinero al mercado, y su contracción a fases de salida."
-      badge={<FreshnessBadge meta={meta} daily />}
+      badge={<Frescura meta={meta} observedAt={liquidity.observedAt} />}
     >
 
       <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
@@ -314,7 +317,7 @@ export function OnchainSection({ parte }: { parte?: 'valoracion' | 'actividad' |
         title="Actividad de la red"
         icon={<Activity size={20} aria-hidden="true" />}
         info="Métricas reales de la cadena de Bitcoin (Coin Metrics Community). Reflejan seguridad, uso y actividad. Se publican una vez al día."
-        badge={<FreshnessBadge meta={activityMeta} daily />}
+        badge={<Frescura meta={activityMeta} observedAt={metrics[0]?.observedAt} />}
       >
         {/* Con un número impar de datos, el último ocupa la fila entera en vez
             de dejar una celda vacía a su lado (en escritorio van de tres en tres). */}

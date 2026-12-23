@@ -15,7 +15,7 @@ interface LiveStatusPanelProps {
 
 const STATUS_DOT: Record<DataStatus, string> = {
   live: 'bg-emerald-500',
-  cached: 'bg-sky-500',
+  cached: 'bg-emerald-500',
   stale: 'bg-amber-500',
   locked: 'bg-zinc-500',
   unavailable: 'bg-red-500',

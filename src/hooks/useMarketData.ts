@@ -57,7 +57,7 @@ export function useMarketData(): UseMarketDataResult {
     // Devuelve null si falta el precio: sin él no se arma un panel creíble.
     const built = buildMarketData(payload, dashboard.data?.meta.sources ?? []);
     // Datos guardados (del último uso, o sin poder renovarlos): las etiquetas
-    // dicen «En caché», no «Actualizado», aunque el servidor los diera por buenos.
+    // dicen «Retrasado» aunque el servidor los diera por buenos.
     const viejo = dashboard.isError || Date.now() - dashboard.dataUpdatedAt > GUARDADO_MS;
     if (!built || !viejo) return built;
     const reserva = <T extends { reserva: boolean } | null>(f: T): T => (f ? { ...f, reserva: true } : f);

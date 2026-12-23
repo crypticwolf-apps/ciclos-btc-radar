@@ -320,8 +320,8 @@ export async function checkMarketAlerts(d: DashboardResponse, now = Date.now()):
               title: zona === 'miedo-extremo' ? `Miedo extremo: ${fg}` : `Codicia extrema: ${fg}`,
               body:
                 zona === 'miedo-extremo'
-                  ? 'El índice Fear & Greed entra en miedo extremo. Históricamente ha coincidido con zonas de oportunidad, no con techos.'
-                  : 'El índice Fear & Greed entra en codicia extrema. Históricamente ha acompañado a fases calientes del ciclo.',
+                  ? 'El índice de miedo y codicia entra en miedo extremo. Históricamente ha coincidido con zonas de oportunidad, no con techos.'
+                  : 'El índice de miedo y codicia entra en codicia extrema. Históricamente ha acompañado a fases calientes del ciclo.',
               tag: 'miedo',
               url: '/?vista=temperatura',
             });

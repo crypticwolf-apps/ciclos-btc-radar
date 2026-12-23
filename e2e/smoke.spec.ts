@@ -38,7 +38,7 @@ const PANTALLAS: { nombre: string; url: string; textos: string[] }[] = [
   // La antigua subpestaña Comparativa: el enlace lleva a sus cuadros, al final de Ciclo BTC.
   { nombre: 'Comparativa (enlace antiguo)', url: '/?vista=ciclos&sub=comparativa', textos: ['Dónde está cada ciclo', 'A la misma altura del ciclo'] },
   { nombre: 'Temperatura', url: '/?vista=temperatura', textos: ['Temperatura del mercado', 'La fase del ciclo, día a día'] },
-  { nombre: 'Análisis · Mercado', url: '/?vista=analisis', textos: ['Presión del mercado', 'Fear & Greed Index'] },
+  { nombre: 'Análisis · Mercado', url: '/?vista=analisis', textos: ['Presión del mercado', 'Miedo y codicia'] },
   { nombre: 'Análisis · On-chain', url: '/?vista=analisis&sub=onchain', textos: ['Divergencia on-chain', 'Valoración del ciclo'] },
   { nombre: 'Análisis · Macro', url: '/?vista=analisis&sub=macro', textos: ['Entorno macro'] },
   { nombre: 'Ajustes', url: '/?vista=ajustes', textos: ['Información', 'Alertas'] },

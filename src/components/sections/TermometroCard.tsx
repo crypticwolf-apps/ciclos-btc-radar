@@ -47,7 +47,7 @@ export function TermometroCard({ data, motivos = false }: { data: MarketData; mo
           </p>
           <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
             <span className="text-[11px] text-muted">
-              RSI {indicators.rsi == null ? '—' : formatNumberEs(indicators.rsi, 1)} · F&amp;G {indicators.fearGreed ?? '—'} ·{' '}
+              RSI {indicators.rsi == null ? '—' : formatNumberEs(indicators.rsi, 1)} · Miedo y codicia {indicators.fearGreed ?? '—'} ·{' '}
               {formatPercent(bitcoin.drawdownDesdeAth)} ATH
             </span>
           </div>

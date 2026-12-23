@@ -1,7 +1,6 @@
 import { ChevronDown, TrendingDown, TrendingUp } from 'lucide-react';
 import type { MarketData, ScoreBlock } from '@/types';
 import { CollapsibleCard, useTarjetasFijas } from '@/components/ui/Collapsible';
-import { FreshnessTag } from '@/components/ui/FreshnessTag';
 import { ScoreHistoryCard } from './ScoreHistoryCard';
 import { hayTemperatura, useScoreHistory } from '@/hooks/useScoreHistory';
 import { TermometroCard } from './TermometroCard';
@@ -245,9 +244,7 @@ function BlockRow({ block }: { block: ScoreBlock }) {
           </dl>
         )}
         {block.updatedAt && (
-          <p className="mt-2 flex items-center gap-2 text-[10px] text-muted">
-            <FreshnessTag freshness="diario" compact /> dato del {formatDateEs(block.updatedAt)}
-          </p>
+          <p className="mt-2 text-[10px] text-muted">Dato del {formatDateEs(block.updatedAt)}</p>
         )}
       </div>
     </Caja>

@@ -61,7 +61,7 @@ export function RsiFearSection({ data, parte }: SectionProps) {
       </ChartCard>
       )}
 
-      {/* Fear & Greed con zonas */}
+      {/* Miedo y codicia, con sus zonas */}
       {parte !== 'rsi' && (
       <>
       <MiedoCodiciaCard data={data} />

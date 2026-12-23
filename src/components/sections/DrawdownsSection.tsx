@@ -31,7 +31,7 @@ export function DrawdownsSection({ data }: SectionProps) {
       subtitle="Cuánto ha caído Bitcoin en cada ciclo y qué vino después"
       info="Abajo, en rojo, la caída desde el máximo de cada ciclo. Arriba, en verde, el rally posterior hasta el siguiente pico, en escala logarítmica: del +692 % al +53.814 % hay un salto tan grande que en escala normal los rallies recientes parecerían cero. «Actual» es una caída todavía abierta: no tiene rally que contar."
     >
-      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
         <MetricCard
           label="Caída desde el ATH"
           value={formatPercent(bitcoin.drawdownDesdeAth)}
@@ -55,7 +55,7 @@ export function DrawdownsSection({ data }: SectionProps) {
           label="Para volver al ATH"
           value={formatPercent(bitcoin.recuperacionNecesaria)}
           sub="Subida necesaria desde aquí"
-          tone="bull"
+          tone="neutral"
           icon={ArrowUp}
           info="Cuando caes un 50%, necesitas un +100% para recuperarte. Por eso las caídas profundas exigen rallies grandes."
         />
@@ -64,7 +64,7 @@ export function DrawdownsSection({ data }: SectionProps) {
           // Sin histórico, «—»: un 0 diría que no ha habido ninguna.
           value={cerradas.length === 0 ? '—' : String(profundas.length)}
           sub={cerradas.length === 0 ? 'Histórico no disponible' : `de ${cerradas.length} ciclos cerrados`}
-          tone="btc"
+          tone="neutral"
           info="Caídas ya cerradas: las que llegaron a suelo y encadenaron un nuevo máximo. La caída en curso no cuenta aquí."
         />
       </div>

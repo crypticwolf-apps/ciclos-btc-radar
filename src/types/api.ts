@@ -55,9 +55,8 @@ export function isUsable(status: DataStatus): boolean {
 export function statusLabel(status: DataStatus): string {
   switch (status) {
     case 'live':
-      return 'En vivo';
     case 'cached':
-      return 'Cacheado';
+      return 'Al día';
     case 'stale':
       return 'Retrasado';
     case 'locked':

@@ -71,7 +71,7 @@ export const CategoriesCard = memo(function CategoriesCard() {
       badge={
         live.data ? (
           <FreshnessTag
-            freshness={enVivo ? 'actualizado' : 'cache'}
+            freshness={enVivo ? 'al-dia' : 'retrasado'}
             at={live.data.at}
             source={`${EXCHANGE[live.data.source] ?? live.data.source} · precio al contado cada 5 s`}
           />

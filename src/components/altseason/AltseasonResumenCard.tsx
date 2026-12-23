@@ -73,13 +73,13 @@ export function SummaryCard({
       badge={
         enVivo ? (
           <FreshnessTag
-            freshness="actualizado"
+            freshness="al-dia"
             at={live.data!.at}
             source="Amplitud, dominancia, ETH/BTC y ranking con precio en vivo cada 5 s · volumen y stablecoins cada 30 min"
           />
         ) : (
           <FreshnessTag
-            freshness={status === 'stale' || status === 'cached' ? 'cache' : 'actualizado'}
+            freshness={status === 'stale' ? 'retrasado' : 'al-dia'}
             at={data.observedAt}
             source="CoinGecko · exchange · DefiLlama"
           />
@@ -159,7 +159,7 @@ function ComponentesScore({ data }: { data: AltseasonResponse }) {
               key={c.label}
               className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-2"
             >
-              <span className="min-w-0 flex-1 truncate text-xs font-semibold text-primary">{c.label}</span>
+              <span className="min-w-0 flex-1 text-xs font-semibold leading-snug text-primary">{c.label}</span>
               <span className="shrink-0 font-mono text-[11px] text-btc">{c.effectiveWeight}%</span>
               <span className="w-full font-mono text-[11px] text-secondary">
                 {c.score == null ? 'sin dato' : `${c.rawValue} → ${c.score}`}
@@ -205,11 +205,11 @@ function Mini({
     tone === 'bull' ? 'text-bull' : tone === 'bear' ? 'text-bear' : tone === 'btc' ? 'text-btc' : 'text-primary';
   return (
     <div className="liquid-subcard min-w-0 rounded-xl p-2.5">
-      <p className="truncate text-[10px] leading-tight text-muted">{label}</p>
+      <p className="text-[10px] leading-tight text-muted">{label}</p>
       {/* Sin `truncate`: «Rotación temprana» no cabe en una línea a 390 px y se
           quedaba en «Rotación Tempr…». Mejor dos líneas que media palabra. */}
       <p className={cx('text-sm font-bold capitalize leading-tight', color)}>{value}</p>
-      {hint && <p className="truncate text-[10px] leading-tight text-muted">{hint}</p>}
+      {hint && <p className="text-[10px] leading-tight text-muted">{hint}</p>}
     </div>
   );
 }

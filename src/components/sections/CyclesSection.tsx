@@ -11,6 +11,7 @@ import { ChartTooltip } from '@/components/charts/ChartTooltip';
 import { FaseActualCard } from './FaseActualCard';
 import { Columnas, type ItemColumna } from '@/components/layout/Columnas';
 import { fechaEs } from '@/lib/intl';
+import { SERIE_AZUL, SERIE_VIOLETA } from '@/lib/coloresSerie';
 
 /**
  * Ciclos → Ciclo BTC en el móvil. `precio`: la tarjeta del precio, que va la
@@ -128,8 +129,8 @@ export function GraficoCiclosCard({ data }: { data: MarketData }) {
             )} />} />
             <Area type="monotone" dataKey="price" stroke="#f59e0b" strokeWidth={2.5} fill="url(#cycleGrad)" dot={(props) => {
               const { cx, cy, payload, index } = props;
-              if (payload.isPeak) return <circle key={index} cx={cx} cy={cy} r={5} fill="#22c55e" stroke="#fff" strokeWidth={1.5} />;
-              if (payload.isBottom) return <circle key={index} cx={cx} cy={cy} r={5} fill="#ef4444" stroke="#fff" strokeWidth={1.5} />;
+              if (payload.isPeak) return <circle key={index} cx={cx} cy={cy} r={5} fill={SERIE_AZUL} stroke="#fff" strokeWidth={1.5} />;
+              if (payload.isBottom) return <circle key={index} cx={cx} cy={cy} r={5} fill={SERIE_VIOLETA} stroke="#fff" strokeWidth={1.5} />;
               if (payload.isCurrent) return <circle key={index} cx={cx} cy={cy} r={6} fill="#f59e0b" stroke="#fff" strokeWidth={2} />;
               return <circle key={index} cx={cx} cy={cy} r={2.5} fill="#f59e0b" />;
             }} />
@@ -181,9 +182,9 @@ export function HistoricoHalvingsCard({ data }: { data: MarketData }) {
                 {halving.actual && <EnCurso />}
                 <span className="block text-[10px] font-normal text-muted">{halving.reward}</span>
               </th>
-              <CeldaTabla c={f.suelo} tono="text-bear" />
+              <CeldaTabla c={f.suelo} tono="text-secondary" />
               <CeldaTabla c={f.halving} tono="text-secondary" />
-              <CeldaTabla c={f.techo} tono="text-bull" />
+              <CeldaTabla c={f.techo} tono="text-secondary" />
               <CeldaTabla c={f.revalorizacion} tono="text-bull" bold />
             </tr>
           );
@@ -289,12 +290,12 @@ function HalvingMobileCard({ halving, fila: f }: { halving: Halving; fila: Retur
       </div>
 
       <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
-        <Celda etiqueta="Suelo" c={f.suelo} tono="text-bear" />
-        <Celda etiqueta="Halving" c={f.halving} tono="text-secondary" />
-        <Celda etiqueta="Techo" c={f.techo} tono="text-bull" />
+        <Celda etiqueta="Suelo" c={f.suelo} tono="text-primary" />
+        <Celda etiqueta="Halving" c={f.halving} tono="text-primary" />
+        <Celda etiqueta="Techo" c={f.techo} tono="text-primary" />
       </div>
 
-      <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg bg-bull/10 px-2.5 py-1.5">
+      <div className={cx('mt-2.5 flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5', f.revalorizacion.pendiente ? 'bg-white/5' : 'bg-bull/10')}>
         <span className="text-[10px] text-muted">Del suelo al techo</span>
         <span className="text-right">
           <span className={cx('block text-sm font-bold', f.revalorizacion.pendiente ? 'font-sans text-xs text-muted' : 'font-mono text-bull')}>
@@ -337,7 +338,7 @@ function CeldaTabla({ c, tono, bold }: { c: CeldaDato; tono: string; bold?: bool
 
 function Legend() {
   return <div className="mt-2 flex flex-wrap justify-center gap-4 text-[11px] text-muted">
-    {[['#22c55e', 'Picos'], ['#ef4444', 'Suelos'], ['#f59e0b', 'Actual']].map(([color, label]) => <span key={label} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: color }} />{label}</span>)}
+    {[[SERIE_AZUL, 'Picos'], [SERIE_VIOLETA, 'Suelos'], ['#f59e0b', 'Actual']].map(([color, label]) => <span key={label} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: color }} />{label}</span>)}
   </div>;
 }
 

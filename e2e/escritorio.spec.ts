@@ -49,6 +49,18 @@ function plegables(page: Page, donde: string) {
   }, donde);
 }
 
+/** Textos cortados con «…» (el titular de Atalaya AI en la franja, en una línea, sí puede). */
+function cortados(page: Page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('#view-content *')]
+      .filter((e) => {
+        const c = getComputedStyle(e);
+        return c.textOverflow === 'ellipsis' && c.overflowX === 'hidden' && e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1 && !e.closest('.atalaya-linea');
+      })
+      .map((e) => e.textContent?.trim().slice(0, 50)),
+  );
+}
+
 /** Pares de cuadros de una misma caja de columnas que se pisan. */
 function solapes(page: Page) {
   return page.evaluate(() => {
@@ -169,7 +181,7 @@ test('en 1920 × 1080: cada cuadro en su zona, una sola vez, sin pisarse y con c
     ['Ranking de altcoins', 'zona-ciclos'],
     ['Temperatura del mercado', 'zona-temperatura'],
     ['Desglose por bloques', 'zona-temperatura'],
-    ['Fear & Greed Index', 'zona-analisis'],
+    ['Miedo y codicia', 'zona-analisis'],
     ['Presión del mercado', 'zona-analisis'],
   ];
   for (const [titulo, zona] of sitio) expect(await zonaDe(titulo), titulo).toBe(zona);
@@ -198,7 +210,7 @@ test('en 1920 × 1080: cada cuadro en su zona, una sola vez, sin pisarse y con c
       const t = [...document.querySelectorAll('#zona-analisis [data-titulo]')].find((e) => e.textContent?.trim().startsWith(titulo));
       return t?.closest('[id^="zona-mercado"], [id^="zona-onchain"], [id^="zona-macro"]')?.id ?? null;
     }, titulo);
-  expect(await bloqueDe('Fear & Greed Index')).toBe('zona-mercado');
+  expect(await bloqueDe('Miedo y codicia')).toBe('zona-mercado');
   expect(await bloqueDe('Red Bitcoin')).toBe('zona-onchain');
   expect(await bloqueDe('Liquidez en stablecoins')).toBe('zona-onchain');
   expect(await bloqueDe('Entorno macro')).toBe('zona-macro');
@@ -256,7 +268,7 @@ test('los enlaces a una pestaña bajan a su zona de la hoja', async ({ page }) =
             const alFinal = scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
             return top < 140 || (alFinal && top < innerHeight - 120) ? 'a la vista' : top;
           }),
-        { timeout: 10_000 },
+        { timeout: 25_000 },
       )
       .toBe('a la vista');
     expect(errores, url).toEqual([]);
@@ -271,6 +283,7 @@ for (const ancho of [1024, 1280, 1920]) {
     const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(sobra, 'se sale a lo ancho').toBeLessThanOrEqual(0);
     expect(await plegables(page, '#view-content')).toEqual({ plegables: 0, sinTitulo: [] });
+    expect(await cortados(page), 'textos cortados').toEqual([]);
     expect(await solapes(page)).toEqual([]);
     expect(errores).toEqual([]);
   });

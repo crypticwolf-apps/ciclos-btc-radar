@@ -1,11 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { usePriceHistory } from '@/hooks/useBitcoinMarketData';
 import type { ChartRange, PricePoint } from '@/types/market';
-import { statusLabel, type SourceMeta } from '@/types/api';
 import { CollapsibleCard } from '@/components/ui/Collapsible';
+import { FreshnessTag, freshnessFromStatus } from '@/components/ui/FreshnessTag';
 import { Skeleton } from '@/components/ui/LoadingSkeleton';
 import { ErrorState } from '@/components/ui/ErrorState';
-import { cx, formatPercent, timeAgo } from '@/lib/format';
+import { cx, formatPercent } from '@/lib/format';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { downsamplePricePoints } from '@/lib/downsample';
 // Gráfico propio y ligero: así la pantalla de inicio no descarga la librería de
@@ -22,19 +22,9 @@ const RANGES: { value: ChartRange; label: string }[] = [
   { value: 'max', label: 'MÁX' },
 ];
 
-const STATUS_DOT: Record<string, string> = {
-  live: 'bg-emerald-500', cached: 'bg-sky-500', stale: 'bg-amber-500', unavailable: 'bg-red-500', locked: 'bg-zinc-500',
-};
-
-function FreshnessBadge({ meta }: { meta: SourceMeta | undefined }) {
-  if (!meta) return null;
-  return (
-    <span className="inline-flex items-center gap-1.5 text-[11px] text-muted" title={`Fuente: ${meta.provider}`}>
-      <span className={cx('h-2 w-2 rounded-full', STATUS_DOT[meta.status] ?? 'bg-zinc-500')} />
-      {statusLabel(meta.status)}{meta.fetchedAt ? ` · ${timeAgo(new Date(meta.fetchedAt))}` : ''}
-    </span>
-  );
-}
+/** «coingecko:chart» → «CoinGecko». */
+const PROVEEDORES: Record<string, string> = { coingecko: 'CoinGecko', coinpaprika: 'CoinPaprika', binance: 'Binance', okx: 'OKX' };
+const nombreProveedor = (p: string) => PROVEEDORES[p.split(':')[0]!] ?? p;
 
 /** `cabecera`: lo que va encima del gráfico (en escritorio, el precio en vivo). */
 export function PriceChartCard({ cabecera }: { cabecera?: ReactNode } = {}) {
@@ -45,6 +35,9 @@ export function PriceChartCard({ cabecera }: { cabecera?: ReactNode } = {}) {
   const renderPoints = useMemo(() => downsamplePricePoints(points, range === 'max' ? 900 : 1_200), [points, range]);
   const stats = useMemo(() => getStats(points), [points]);
   const meta = query.data?.meta.sources[0];
+  const frescura = meta && (
+    <FreshnessTag freshness={freshnessFromStatus(meta.status)} at={meta.fetchedAt} source={nombreProveedor(meta.provider)} />
+  );
 
   const fmtAxisX = (timestamp: number) => fechaEs(range === '1'
     ? { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }
@@ -64,7 +57,9 @@ export function PriceChartCard({ cabecera }: { cabecera?: ReactNode } = {}) {
       titleClassName="text-primary"
       badge={
         <span className="flex items-center gap-2">
-          <FreshnessBadge meta={meta} />
+          {/* Con el precio en vivo encima, que ya lleva la suya, la del gráfico va
+              al pie, junto a su fuente: dos «hace X» seguidos no se entendían. */}
+          {!cabecera && frescura}
           <span className="rounded-lg bg-btc/10 px-2 py-1 text-[10px] font-bold uppercase text-btc">{currency}</span>
         </span>
       }
@@ -106,8 +101,8 @@ export function PriceChartCard({ cabecera }: { cabecera?: ReactNode } = {}) {
           <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
             <PriceStat label="Actual" value={formatDirect(stats.last.price)} />
             <PriceStat label="Inicio" value={formatDirect(stats.first.price)} />
-            <PriceStat label="Máximo" value={formatDirect(stats.high.price)} tone="text-bull" />
-            <PriceStat label="Mínimo" value={formatDirect(stats.low.price)} tone="text-bear" />
+            <PriceStat label="Máximo" value={formatDirect(stats.high.price)} />
+            <PriceStat label="Mínimo" value={formatDirect(stats.low.price)} />
           </div>
 
           <LightAreaChart
@@ -129,7 +124,9 @@ export function PriceChartCard({ cabecera }: { cabecera?: ReactNode } = {}) {
       )}
 
       <p className="mt-3 px-1 text-[10px] text-muted sm:text-xs">
-        Fuente: {meta?.provider ?? 'proveedor de mercado'}{range === 'max' && points.length > 0 ? ` · ${numeroEs().format(points.length)} cierres diarios; ${numeroEs().format(renderPoints.length)} puntos dibujados` : ''}
+        Gráfico: {meta ? nombreProveedor(meta.provider) : 'proveedor de mercado'}
+        {cabecera && frescura && <span className="ml-2 inline-block align-middle">{frescura}</span>}
+        {range === 'max' && points.length > 0 ? ` · ${numeroEs().format(points.length)} cierres diarios; ${numeroEs().format(renderPoints.length)} puntos dibujados` : ''}
       </p>
     </CollapsibleCard>
   );
@@ -148,10 +145,10 @@ function getStats(points: PricePoint[]) {
   return { first, last, high, low, change: ((last.price - first.price) / first.price) * 100 };
 }
 
-function PriceStat({ label, value, tone = 'text-primary' }: { label: string; value: string; tone?: string }) {
+function PriceStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="liquid-subcard min-w-0 rounded-xl px-2.5 py-2.5">
-      <p className={cx('truncate font-mono text-sm font-extrabold tabular-nums sm:text-base', tone)}>{value}</p>
+      <p className="truncate font-mono text-sm font-extrabold tabular-nums text-primary sm:text-base lg:text-sm xl:text-base">{value}</p>
       <p className="mt-0.5 text-[10px] text-muted">{label}</p>
     </div>
   );
