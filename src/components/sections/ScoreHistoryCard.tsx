@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { useScoreHistory, type PhaseHistory } from '@/hooks/useScoreHistory';
+import { diasTemperatura, hayTemperatura, useScoreHistory, type PhaseHistory } from '@/hooks/useScoreHistory';
 import { CollapsibleCard } from '@/components/ui/Collapsible';
 import { SegmentedControl } from '@/components/ui/Controls';
 import { Skeleton } from '@/components/ui/LoadingSkeleton';
@@ -9,7 +9,7 @@ import { useCurrency } from '@/contexts/CurrencyContext';
 import { PHASES } from '@/data/phases';
 import { PHASE_FROM_CODE } from '@/lib/cycle/phaseRule';
 import { riesgoDe, scoreColor, scoreLabel } from '@/lib/score/opportunityScore';
-import { conHoy, snapshotHace, type DailySnapshot } from '@/lib/score/snapshot';
+import { cambioComparable, conHoy, type DailySnapshot } from '@/lib/score/snapshot';
 import type { CyclePhaseId, OpportunityScore } from '@/types';
 import { cx, formatDateEs, formatNumberEs } from '@/lib/format';
 import { CuadroNoDisponible } from '@/components/ui/CuadroNoDisponible';
@@ -20,11 +20,12 @@ import { CuadroNoDisponible } from '@/components/ui/CuadroNoDisponible';
 //   · Fase del ciclo desde 2018: reconstruida en el servidor día a día con las
 //     MISMAS reglas y datos que la fase de hoy (precio, RSI, tendencia y Fear &
 //     Greed de cada día). Está siempre, desde el primer día.
-//   · Score de Oportunidad: un punto al día guardado por el servidor (Redis).
-//     El score NO se puede reconstruir hacia atrás —derivados, liquidez y macro
-//     no tienen serie histórica— así que empieza el día en que se activó. Se
-//     guarda en la escala de oportunidad y se enseña, como el termómetro, en su
-//     lectura de riesgo (0 = más favorable, 100 = riesgo máximo).
+//   · Temperatura: los dos últimos años reconstruidos día a día en el
+//     servidor con los bloques que tienen historia (ciclo, técnico,
+//     sentimiento, recorrido y liquidez; derivados y red no la tienen) y, si
+//     el servidor guarda la foto diaria (Redis), esos días con los siete. Se
+//     calcula en la escala de oportunidad y se enseña, como el termómetro, en
+//     su lectura de riesgo (0 = más favorable, 100 = riesgo máximo).
 // =============================================================================
 
 const DAY = 86_400_000;
@@ -111,9 +112,14 @@ export function ScoreHistoryCard({ parte, actual }: { parte?: 'fase' | 'temperat
   return (
     <>
       {parte !== 'temperatura' && (res.fases && res.fases.fases.length > 1 ? <PhaseHistoryCard h={res.fases} actual={actual} /> : faseNoDisponible)}
-      {parte !== 'fase' && res.configured && (
+      {parte !== 'fase' && hayTemperatura(res) && (
         <ScoreCard
-          days={actual ? conHoy(res.days, { ...actual.opportunity, fase: actual.fase, precio: actual.precio }) : res.days}
+          days={
+            actual
+              ? conHoy(diasTemperatura(res), { ...actual.opportunity, fase: actual.fase, precio: actual.precio })
+              : diasTemperatura(res)
+          }
+          bloquesHoy={actual?.opportunity.bloques ?? null}
         />
       )}
     </>
@@ -262,18 +268,33 @@ function PhaseHistoryCard({ h, actual }: { h: PhaseHistory; actual?: Actual }) {
 
 // --- Score de Oportunidad --------------------------------------------------------
 
-function ScoreCard({ days }: { days: DailySnapshot[] }) {
+type RangoTemperatura = '90' | '365' | '730';
+const RANGOS_TEMPERATURA: { value: RangoTemperatura; label: string }[] = [
+  { value: '90', label: '90 d' },
+  { value: '365', label: '1 año' },
+  { value: '730', label: '2 años' },
+];
+
+function ScoreCard({ days, bloquesHoy }: { days: DailySnapshot[]; bloquesHoy: OpportunityScore['bloques'] | null }) {
   const last = days[days.length - 1];
+  const reconstruidos = days.filter((d) => d.reconstruido).length;
+  const desde = days[0];
   return (
     <CollapsibleCard
       title="Evolución de la temperatura"
       titleClassName="text-primary"
       subtitle={
-        days.length > 0
-          ? `${formatNumberEs(days.length)} ${days.length === 1 ? 'día' : 'días'} guardados desde el ${dia(days[0]!.day)}`
-          : 'Se guarda un punto al día'
+        !desde
+          ? 'Se calcula un punto al día'
+          : reconstruidos > 0
+            ? `Día a día desde el ${dia(desde.day)}, con datos reales de cada día`
+            : `${formatNumberEs(days.length)} ${days.length === 1 ? 'día' : 'días'} guardados desde el ${dia(desde.day)}`
       }
-      info="Un punto por día con la temperatura de ese día, calculada igual que el termómetro. Empieza el día en que se activó: el pasado no se reconstruye porque derivados, liquidez y macro no tienen serie histórica."
+      info={
+        reconstruidos > 0
+          ? 'Un punto por día, calculado igual que el termómetro con lo que se sabía ese día: precio, MVRV, Fear & Greed y liquidez (stablecoins, liquidez de la Fed y M2, desde el día en que se publicaron). Derivados y red no tienen historia gratuita, así que en los días pasados su peso se reparte entre los demás bloques; el punto de hoy es el del termómetro, con los siete. Los cambios a 7 y 30 días comparan con los mismos bloques a los dos lados. Se rehace sola cada pocas horas.'
+          : 'Un punto por día con la temperatura de ese día, calculada igual que el termómetro.'
+      }
     >
       {days.length < 2 || !last ? (
         <p className="text-xs leading-relaxed text-muted">
@@ -281,27 +302,39 @@ function ScoreCard({ days }: { days: DailySnapshot[] }) {
           cada día; el gráfico aparece en cuanto haya dos.
         </p>
       ) : (
-        <ScoreBody days={days} />
+        <ScoreBody days={days} bloquesHoy={bloquesHoy} />
       )}
     </CollapsibleCard>
   );
 }
 
-function ScoreBody({ days }: { days: DailySnapshot[] }) {
+function ScoreBody({ days, bloquesHoy }: { days: DailySnapshot[]; bloquesHoy: OpportunityScore['bloques'] | null }) {
+  const [rango, setRango] = useState<RangoTemperatura>('365');
   const last = days[days.length - 1]!;
-  const puntos = days.map((d) => ({ ...d, riesgo: riesgoDe(d.score), fecha: corto(d.day) }));
-  const hace = (dias: number) => {
-    const s = snapshotHace(days, dias);
-    return s ? riesgoDe(s.score) : null;
+  const vista = days.slice(-Number(rango));
+  // Una línea no necesita más de ~400 puntos.
+  const paso = Math.max(1, Math.ceil(vista.length / 400));
+  const puntos = vista
+    .filter((_, i) => i % paso === 0 || i === vista.length - 1)
+    .map((d) => ({ ...d, riesgo: riesgoDe(d.score), fecha: vista.length > 120 ? mesAño(d.day) : corto(d.day) }));
+  // Cambio en lectura de riesgo: subir es a peor. Sin los bloques de hoy, el
+  // cambio simple entre los dos puntos.
+  const cambio = (dias: number) => {
+    const c = bloquesHoy ? cambioComparable(days, bloquesHoy, dias) : cambioComparable(days, [], dias);
+    return c == null ? null : -c;
   };
 
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-3 gap-2">
         <Delta etiqueta="Hoy" valor={riesgoDe(last.score)} />
-        <Delta etiqueta="vs 7 días" valor={riesgoDe(last.score)} base={hace(7)} />
-        <Delta etiqueta="vs 30 días" valor={riesgoDe(last.score)} base={hace(30)} />
+        <Delta etiqueta="vs 7 días" cambio={cambio(7)} />
+        <Delta etiqueta="vs 30 días" cambio={cambio(30)} />
       </div>
+
+      {days.length > 90 && (
+        <SegmentedControl options={RANGOS_TEMPERATURA.filter((r) => r.value === '90' || days.length > Number(r.value) / 2)} value={rango} onChange={setRango} size="sm" />
+      )}
 
       <div data-crece className="h-48 sm:h-60">
         <ResponsiveContainer width="100%" height="100%">
@@ -317,14 +350,17 @@ function ScoreBody({ days }: { days: DailySnapshot[] }) {
                 <ChartTooltip
                   renderBody={(d) => {
                     const s = d as unknown as (typeof puntos)[number];
+                    const fase = PHASES[s.fase];
                     return (
                       <div className="space-y-0.5 text-xs">
                         <p className="text-[11px] text-muted">{dia(s.day)}</p>
                         <p className="font-bold" style={{ color: scoreColor(s.score) }}>
                           {s.riesgo} · {scoreLabel(s.score)}
                         </p>
-                        <p style={{ color: PHASES[s.fase]?.color }}>Fase: {PHASES[s.fase]?.nombre ?? s.fase}</p>
-                        <p className="text-muted">Confianza {s.confianza}</p>
+                        {fase && <p style={{ color: fase.color }}>Fase: {fase.nombre}</p>}
+                        <p className="text-muted">
+                          {s.reconstruido ? `Con ${s.cobertura}% del peso (bloques con historia)` : `Confianza ${s.confianza}`}
+                        </p>
                       </div>
                     );
                   }}
@@ -338,7 +374,7 @@ function ScoreBody({ days }: { days: DailySnapshot[] }) {
               stroke="#f59e0b"
               strokeWidth={2}
               isAnimationActive={false}
-              dot={days.length <= 60 ? { r: 2.5, fill: '#f59e0b' } : false}
+              dot={puntos.length <= 60 ? { r: 2.5, fill: '#f59e0b' } : false}
             />
           </LineChart>
         </ResponsiveContainer>
@@ -348,18 +384,18 @@ function ScoreBody({ days }: { days: DailySnapshot[] }) {
 }
 
 /** Cifras en lectura de riesgo: subir es a peor (rojo) y bajar, a mejor (verde). */
-function Delta({ etiqueta, valor, base }: { etiqueta: string; valor: number; base?: number | null }) {
-  const diff = base == null ? null : valor - base;
-  const mostrar = base === undefined ? String(valor) : diff == null ? '—' : `${diff > 0 ? '+' : ''}${diff}`;
+function Delta({ etiqueta, valor, cambio }: { etiqueta: string; valor?: number; cambio?: number | null }) {
+  const esCambio = valor === undefined;
+  const mostrar = !esCambio ? String(valor) : cambio == null ? '—' : `${cambio > 0 ? '+' : ''}${cambio}`;
   return (
     <div className="rounded-xl border border-white/10 bg-white/5 px-2 py-1.5 text-center">
       <p className="text-[10px] text-muted">{etiqueta}</p>
       <p
         className={cx(
           'font-mono text-sm font-bold',
-          base === undefined ? '' : diff == null ? 'text-muted' : diff > 0 ? 'text-bear' : diff < 0 ? 'text-bull' : 'text-secondary',
+          !esCambio ? '' : cambio == null ? 'text-muted' : cambio > 0 ? 'text-bear' : cambio < 0 ? 'text-bull' : 'text-secondary',
         )}
-        style={base === undefined ? { color: scoreColor(riesgoDe(valor)) } : undefined}
+        style={!esCambio ? { color: scoreColor(riesgoDe(valor)) } : undefined}
       >
         {mostrar}
       </p>

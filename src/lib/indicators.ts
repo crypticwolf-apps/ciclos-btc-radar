@@ -113,7 +113,10 @@ export const VENTANA_CICLO_DIAS = 1461;
  * cuatro años de datos sin mandar los cuatro años al navegador.
  */
 export function cuantiles(valores: readonly number[], pasos = 20): number[] | null {
-  const v = valores.filter(Number.isFinite).slice().sort((a, b) => a - b);
+  // Un Float64Array se ordena como números sin función de comparación: varias
+  // veces más rápido, y la reconstrucción diaria de la temperatura lo hace
+  // cuatro veces por día reconstruido.
+  const v = Float64Array.from(valores.filter(Number.isFinite)).sort();
   if (v.length < 365) return null;
   return Array.from({ length: pasos + 1 }, (_, k) => {
     const pos = (k / pasos) * (v.length - 1);
@@ -244,8 +247,27 @@ export const HALVING_FACTS: readonly HalvingFact[] = [
   { year: '2024', at: '2024-04-20T00:09:27Z', block: 840_000, reward: '3,125 BTC' },
 ] as const;
 
-/** Fechas reales (UTC) de los halvings ya ocurridos. */
+/** Fechas reales (UTC) de los halvings de la tabla. */
 export const HALVING_DATES = HALVING_FACTS.map((h) => h.at);
+
+/**
+ * Halvings que la cadena ha pasado después de escribir la tabla (el de 2028 y
+ * los siguientes). Los añade el servidor en cuanto la altura de bloque supera
+ * el del halving, con la marca de tiempo real de ese bloque
+ * (api/_lib/providers/halvingFacts.ts): así la app no se queda en el de 2024.
+ */
+const descubiertos: HalvingFact[] = [];
+
+export function registrarHalving(fact: HalvingFact): void {
+  if (HALVING_FACTS.some((h) => h.block === fact.block) || descubiertos.some((h) => h.block === fact.block)) return;
+  descubiertos.push(fact);
+  descubiertos.sort((a, b) => a.block - b.block);
+}
+
+/** Los halvings ocurridos: los de la tabla y los descubiertos después, en orden. */
+export function halvingsConocidos(): readonly HalvingFact[] {
+  return descubiertos.length === 0 ? HALVING_FACTS : [...HALVING_FACTS, ...descubiertos];
+}
 
 /** Meses tras el halving en los que históricamente se ha buscado el pico. */
 export const HALVING_PEAK_WINDOW_MONTHS = 18;
@@ -259,8 +281,9 @@ export interface HalvingTiming {
 
 /** Días desde el último halving y progreso temporal del ciclo. */
 export function halvingTiming(nowMs: number = Date.now()): HalvingTiming {
-  const past = HALVING_DATES.filter((d) => Date.parse(d) <= nowMs);
-  const lastHalvingDate = past[past.length - 1] ?? HALVING_DATES[HALVING_DATES.length - 1];
+  const fechas = halvingsConocidos().map((h) => h.at);
+  const past = fechas.filter((d) => Date.parse(d) <= nowMs);
+  const lastHalvingDate = past[past.length - 1] ?? fechas[fechas.length - 1]!;
   const elapsedMs = nowMs - Date.parse(lastHalvingDate);
   // Un ciclo nominal son 210.000 bloques × 10 min ≈ 1458 días.
   const cycleMs = HALVING_INTERVAL_BLOCKS * 10 * 60_000;

@@ -189,6 +189,13 @@ export const historial = env({
     const fase = i < 20 ? 'correccion' : i < 38 ? 'acumulacion' : i < 60 ? 'recuperacion' : 'expansion-temprana';
     return { day: day(t), at: iso(t), score, confianza: 'alta', cobertura: 100, fase, bloques: {}, precio: 70000 + i * 100 };
   }),
+  // Dos años reconstruidos día a día, como sirve el servidor sin Redis.
+  temperatura: {
+    desde: day(now - 400 * D),
+    scores: Array.from({ length: 400 }, (_, i) => Math.round(50 + 30 * Math.sin(i / 60) + 5 * Math.sin(i / 7))),
+    cobertura: Array.from({ length: 400 }, () => 82),
+    liquidez: ['stablecoins', 'fed', 'm2'],
+  },
 }, [src('historial')]);
 
 // Altcoins/BTC desde 2017 con la forma de la historia real: máximos de ciclo en

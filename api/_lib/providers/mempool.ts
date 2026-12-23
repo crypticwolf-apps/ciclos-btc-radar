@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { fetchJson, fetchText } from '../http.js';
 import { swr } from '../cache.js';
 import { metaFromCache, type ProviderResult } from '../respond.js';
-import { HALVING_FACTS } from '../../../src/lib/indicators.js';
+import { halvingsConocidos } from '../../../src/lib/indicators.js';
 
 // =============================================================================
 // Proveedor: estado de la red Bitcoin, con CADENA DE RESPALDO.
@@ -84,7 +84,7 @@ const MIN_BLOCKS_FOR_PACE = RETARGET_INTERVAL;
  * bloques o con un valor absurdo, se queda en los 10 minutos del protocolo.
  */
 export function minutesPerBlockSince(lastHalvingBlock: number, blockHeight: number, nowMs: number): number {
-  const fact = HALVING_FACTS.find((h) => h.block === lastHalvingBlock);
+  const fact = halvingsConocidos().find((h) => h.block === lastHalvingBlock);
   const mined = blockHeight - lastHalvingBlock;
   if (!fact || mined < MIN_BLOCKS_FOR_PACE) return MINUTES_PER_BLOCK;
   const pace = (nowMs - Date.parse(fact.at)) / 60_000 / mined;

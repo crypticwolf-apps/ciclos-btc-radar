@@ -19,7 +19,7 @@ import { AltseasonResumen } from '@/components/altseason/AltseasonResumenCard';
 import { CuadroAltseason } from '@/components/altseason/AltseasonView';
 import { DesgloseCard } from '@/components/sections/SummarySection';
 import { ScoreHistoryCard } from '@/components/sections/ScoreHistoryCard';
-import { useScoreHistory } from '@/hooks/useScoreHistory';
+import { hayTemperatura, useScoreHistory } from '@/hooks/useScoreHistory';
 import { MarketPressureCard } from '@/components/sections/MarketPressureCard';
 import { LeverageCard } from '@/components/sections/LeverageCard';
 import { NetworkCard } from '@/components/sections/NetworkCard';
@@ -55,7 +55,8 @@ import { MacroSection } from '@/components/sections/MacroSection';
 export function ZonasDetalle({ data }: { data: MarketData }) {
   // ¿Guarda el servidor el histórico de la temperatura? Mientras se sabe, sí.
   const historial = useScoreHistory().data?.data;
-  const sinHistorial = historial != null && !historial.configured;
+  // Sin histórico guardado ni reconstruido (si falla la reconstrucción), la evolución no sale.
+  const sinHistorial = historial != null && !hayTemperatura(historial);
   // La temperatura y la fase de ahora: el punto de hoy de su evolución.
   const actual = { opportunity: data.opportunity, fase: data.fase.id, precio: data.bitcoin.precio };
 

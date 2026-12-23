@@ -22,6 +22,11 @@ export interface DailySnapshot {
   bloques: Partial<Record<BlockId, number | null>>;
   /** Precio de BTC en ese momento, para leer el score frente al precio. */
   precio: number | null;
+  /**
+   * `true` si el día está reconstruido con los bloques que tienen historia
+   * (src/lib/score/reconstruccion.ts) en vez de guardado con los siete.
+   */
+  reconstruido?: boolean;
 }
 
 export function snapshotFrom(d: DashboardResponse, now = new Date()): DailySnapshot {
@@ -92,4 +97,33 @@ export function conHoy(days: readonly DailySnapshot[], ahora: FotoAhora, now = n
     precio: ahora.precio ?? last?.precio ?? null,
   };
   return last && last.day === day ? [...days.slice(0, -1), punto] : [...days, punto];
+}
+
+/** Bloques que tienen historia: los que votan en los días reconstruidos. */
+const CON_HISTORIA: readonly BlockId[] = ['ciclo', 'tecnico', 'sentimiento', 'riesgo'];
+
+/**
+ * Cuánto ha cambiado el score en `dias` días (positivo = más oportunidad),
+ * comparando lo mismo con lo mismo. Si el día de entonces está reconstruido,
+ * el de hoy se cuenta solo con los bloques que entonces votaron (sin derivados
+ * ni red, y sin liquidez si aquel día no la tuvo): si no, el cambio mezclaría
+ * el movimiento del mercado con el peso de los bloques que el pasado no tiene.
+ * `days` ya lleva el de hoy al final (conHoy).
+ */
+export function cambioComparable(
+  days: readonly DailySnapshot[],
+  ahora: readonly { id: BlockId; score: number | null; weight: number }[],
+  dias: number,
+): number | null {
+  const last = days[days.length - 1];
+  const antes = snapshotHace(days, dias);
+  if (!last || !antes) return null;
+  if (!antes.reconstruido) return last.score - antes.score;
+  // La liquidez (15 de peso) entra si aquel día la tuvo: su cobertura lo dice.
+  const ids: readonly BlockId[] = antes.cobertura >= 80 ? [...CON_HISTORIA, 'liquidez'] : CON_HISTORIA;
+  const usados = ahora.filter((b) => ids.includes(b.id) && b.score != null);
+  const peso = usados.reduce((s, b) => s + b.weight, 0);
+  if (peso <= 0) return null;
+  const hoy = usados.reduce((s, b) => s + b.score! * b.weight, 0) / peso;
+  return Math.round(hoy) - antes.score;
 }

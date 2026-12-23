@@ -21,9 +21,12 @@ import { getDailyMetrics } from './coinmetrics.js';
 // al no estar ese flag en producción, la sección caía a datos simulados. Ahora
 // se calcula en el servidor, con cache, igual que el resto de bloques.
 //
-// RESPALDO: las mismas dos series las publica Coin Metrics (TxTfrValAdjUSD y
-// AdrActCnt). Allí llegan en crudo, así que la media móvil —que Blockchain.com
-// aplica en el servidor— se calcula aquí para que ambas vías suavicen igual.
+// RESPALDO: Coin Metrics. El valor movido on-chain (TxTfrValAdjUSD) no es
+// gratuito allí, así que la línea de las ballenas pasa a ser el valor que SALE
+// de los exchanges (FlowOutExUSD): retiradas a custodia propia, dominadas
+// también por movimientos grandes. La tarjeta dice cuál de las dos enseña.
+// Llegan en crudo, así que la media móvil —que Blockchain.com aplica en el
+// servidor— se calcula aquí para que ambas vías suavicen igual.
 // =============================================================================
 
 const WEEKS = 14; // ventana amplia: deja margen para las medias móviles
@@ -34,6 +37,13 @@ const ChartSchema = z.object({
   values: z.array(z.object({ x: z.number(), y: z.number() })),
 });
 
+/**
+ * Un dato on-chain con más de tres días ya no describe «ahora». Blockchain.com
+ * a veces se queda atrás semanas (en diciembre de 2026 iba quince días tarde)
+ * y Coin Metrics publica con un día: se usa la fuente más reciente.
+ */
+const MAX_RETRASO_MS = 3 * 86_400_000;
+
 const VOLUME_AVG_DAYS = 30; // suavizado del volumen movido
 const ADDRESS_AVG_DAYS = 14; // suavizado de las direcciones activas
 
@@ -43,7 +53,7 @@ const chartUrl = (id: string, rollingAverage: string) =>
 
 /** Las dos series del proxy, ya suavizadas y en orden ascendente. */
 interface FlowInputs {
-  /** Valor movido on-chain, en USD. */
+  /** Valor movido on-chain en USD (Blockchain.com) o que sale de los exchanges (Coin Metrics). */
   volume: { x: number; y: number }[];
   /** Direcciones activas por día. */
   addresses: { x: number; y: number }[];
@@ -80,15 +90,23 @@ async function fromCoinMetrics(): Promise<FlowInputs> {
   // Se piden días de más para que la media móvil de 30 d arranque completa.
   const startMs = Date.now() - (WEEKS * 7 + VOLUME_AVG_DAYS) * 86_400_000;
   const series = await getDailyMetrics(
-    ['TxTfrValAdjUSD', 'AdrActCnt'],
+    ['FlowOutExUSD', 'AdrActCnt'],
     new Date(startMs).toISOString().slice(0, 10),
   );
   const toChart = (points: { t: number; y: number }[]) =>
     points.map((p) => ({ x: Math.round(p.t / 1000), y: p.y }));
   return {
-    volume: rollingMean(toChart(series.TxTfrValAdjUSD!), VOLUME_AVG_DAYS),
+    volume: rollingMean(toChart(series.FlowOutExUSD!), VOLUME_AVG_DAYS),
     addresses: rollingMean(toChart(series.AdrActCnt!), ADDRESS_AVG_DAYS),
   };
+}
+
+/** Día del último dato de las dos series (el más antiguo de los dos), en ms. */
+function ultimoDia(i: FlowInputs): number {
+  const v = i.volume[i.volume.length - 1];
+  const a = i.addresses[i.addresses.length - 1];
+  if (!v || !a) throw new Error('series on-chain vacías');
+  return Math.min(v.x, a.x) * 1000;
 }
 
 /** Toma `count` muestras del final del array, espaciadas `step` posiciones. */
@@ -133,24 +151,29 @@ export async function getOnchainFlow(): Promise<ProviderResult<OnchainFlow>> {
   // poco después de que se publique. Ventana stale amplia por si la fuente cae.
   const r = await swr('onchain:flow', { ttlMs: 60 * 60_000, staleMs: 48 * 60 * 60_000 }, async () => {
     const errors: string[] = [];
-    let inputs: FlowInputs | null = null;
-    let source = 'blockchain.com:flow';
+    // La primera fuente al día que responda; si ninguna lo está, la más reciente.
+    let elegida: { inputs: FlowInputs; source: string; hasta: number } | null = null;
     for (const attempt of [
       { source: 'blockchain.com:flow', run: fromBlockchainCom },
       { source: 'coinmetrics:flow', run: fromCoinMetrics },
     ]) {
       try {
-        inputs = await attempt.run();
-        source = attempt.source;
-        break;
+        const got = await attempt.run();
+        const hasta = ultimoDia(got);
+        if (!elegida || hasta > elegida.hasta) elegida = { inputs: got, source: attempt.source, hasta };
+        if (Date.now() - hasta <= MAX_RETRASO_MS) break;
+        errors.push(`${attempt.source}: último dato del ${new Date(hasta).toISOString().slice(0, 10)}`);
       } catch (err) {
         errors.push(`${attempt.source}: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
-    if (!inputs) throw new Error(`Sin series on-chain (${errors.join(' · ')})`);
+    if (!elegida) throw new Error(`Sin series on-chain (${errors.join(' · ')})`);
+    const { inputs, source, hasta } = elegida;
 
-    const vol = inputs.volume;
-    const addr = inputs.addresses;
+    // Las dos series cortadas en el mismo día, para que cada muestra semanal
+    // de una caiga el mismo día que la de la otra.
+    const vol = inputs.volume.filter((p) => p.x * 1000 <= hasta);
+    const addr = inputs.addresses.filter((p) => p.x * 1000 <= hasta);
     if (vol.length === 0 || addr.length === 0) throw new Error('series on-chain vacías');
 
     const volSamples = tailSamples(vol, POINTS, STEP_DAYS).map((v) => v.y);
@@ -161,7 +184,10 @@ export async function getOnchainFlow(): Promise<ProviderResult<OnchainFlow>> {
     let priceSamples: number[] = [];
     try {
       const hist = await getPriceHistory('365');
-      const closes = hist.data.map((p) => p.price);
+      // Hasta el día del último dato on-chain, no hasta hoy: si la serie va un
+      // día (o varios) por detrás, cada punto compara precio y actividad del
+      // mismo día.
+      const closes = hist.data.filter((p) => p.t < hasta + 86_400_000).map((p) => p.price);
       if (closes.length >= POINTS * STEP_DAYS) {
         priceSamples = tailSamples(closes, POINTS, STEP_DAYS);
       }
@@ -196,7 +222,7 @@ export async function getOnchainFlow(): Promise<ProviderResult<OnchainFlow>> {
       recentPriceChange:
         firstPrice > 0 ? Math.round(((lastPrice - firstPrice) / firstPrice) * 100) : 0,
       weeks: len,
-      observedAt: new Date((vol[vol.length - 1]!.x) * 1000).toISOString(),
+      observedAt: new Date(hasta).toISOString(),
       source,
     } satisfies OnchainFlow;
   });

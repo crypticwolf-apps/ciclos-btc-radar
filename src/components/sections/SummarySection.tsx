@@ -3,7 +3,7 @@ import type { MarketData, ScoreBlock } from '@/types';
 import { CollapsibleCard, useTarjetasFijas } from '@/components/ui/Collapsible';
 import { FreshnessTag } from '@/components/ui/FreshnessTag';
 import { ScoreHistoryCard } from './ScoreHistoryCard';
-import { useScoreHistory } from '@/hooks/useScoreHistory';
+import { hayTemperatura, useScoreHistory } from '@/hooks/useScoreHistory';
 import { TermometroCard } from './TermometroCard';
 import { Columnas } from '@/components/layout/Columnas';
 import { riesgoDe, scoreColor } from '@/lib/score/opportunityScore';
@@ -30,7 +30,8 @@ export function SummarySection({ data }: { data: MarketData }) {
   const hayMotivos = opportunity.suben.length > 0 || opportunity.bajan.length > 0;
 
   const historial = useScoreHistory().data?.data;
-  const sinHistorial = historial != null && !historial.configured;
+  // Sin histórico guardado ni reconstruido (si falla la reconstrucción), la evolución no sale.
+  const sinHistorial = historial != null && !hayTemperatura(historial);
   // La temperatura y la fase de ahora: el punto de hoy de su evolución.
   const actual = { opportunity: data.opportunity, fase: data.fase.id, precio: data.bitcoin.precio };
 

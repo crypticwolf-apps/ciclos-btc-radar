@@ -118,3 +118,37 @@ export async function getStablecoinLiquidity(): Promise<ProviderResult<Stablecoi
     meta: metaFromCache('defillama', r.status, r.storedAt, { observedAt: r.value.observedAt }),
   };
 }
+
+// --- Histórico del total ------------------------------------------------------
+
+const ChartSchema = z.array(
+  z.object({
+    date: z.union([z.string(), z.number()]),
+    totalCirculatingUSD: z.object({ peggedUSD: z.number().nullable().optional() }).partial().nullable().optional(),
+    totalCirculating: z.object({ peggedUSD: z.number().nullable().optional() }).partial().nullable().optional(),
+  }),
+);
+
+/**
+ * Capital total en stablecoins de dólar, un punto al día (para reconstruir la
+ * temperatura de días pasados). Solo los últimos cuatro años: no hace falta más.
+ */
+export async function getStablecoinHistory(): Promise<{ t: number; y: number }[]> {
+  const r = await swr('llama:stables:historico:v1', { ttlMs: 12 * 60 * 60_000, staleMs: 7 * 24 * 60 * 60_000 }, async () => {
+    const raw = await fetchJson<unknown>('https://stablecoins.llama.fi/stablecoincharts/all', {
+      provider: 'defillama:historico',
+      timeoutMs: 15_000,
+    });
+    const desde = Date.now() - 4 * 365 * 86_400_000;
+    const puntos = ChartSchema.parse(raw)
+      .map((p) => ({
+        t: Number(p.date) * 1000,
+        y: p.totalCirculatingUSD?.peggedUSD ?? p.totalCirculating?.peggedUSD ?? NaN,
+      }))
+      .filter((p) => Number.isFinite(p.t) && p.t >= desde && Number.isFinite(p.y) && p.y > 0)
+      .sort((a, b) => a.t - b.t);
+    if (puntos.length < 60) throw new Error('DefiLlama: histórico de stablecoins insuficiente');
+    return puntos;
+  });
+  return r.value;
+}

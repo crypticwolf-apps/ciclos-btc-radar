@@ -3,7 +3,8 @@ import { metaFromCache, type ProviderResult } from '../respond.js';
 import type { DailyClose } from './coinmetrics.js';
 import { getDailySeries } from './dailySeries.js';
 import { getHalvingProgress } from './mempool.js';
-import { HALVING_FACTS, HALVING_PEAK_WINDOW_MONTHS } from '../../../src/lib/indicators.js';
+import { HALVING_FACTS, HALVING_PEAK_WINDOW_MONTHS, type HalvingFact } from '../../../src/lib/indicators.js';
+import { getHalvingFacts } from './halvingFacts.js';
 
 // =============================================================================
 // Histórico de ciclos de halving, derivado de la serie diaria REAL, con cadena
@@ -111,6 +112,8 @@ export function deriveHalvings(
   series: DailyClose[],
   /** Fecha estimada del próximo halving (por altura de bloque), si se conoce. */
   nextHalvingAt: string | null = null,
+  /** Halvings ocurridos: la tabla y los que la cadena haya pasado después. */
+  facts: readonly HalvingFact[] = HALVING_FACTS,
 ): HalvingRecord[] {
   if (series.length < 500) throw new Error('serie de precio insuficiente para los halvings');
 
@@ -136,7 +139,7 @@ export function deriveHalvings(
   // La serie se indexa por DÍA (marca 00:00Z) y el halving ocurre a media
   // tarde: hay que truncar a su día, o se descartaría el cierre de esa misma
   // jornada y se tomaría el del día siguiente.
-  const peaks = HALVING_FACTS.map((fact) => {
+  const peaks = facts.map((fact) => {
     const halvingDay = Date.parse(iso(fact.at.slice(0, 10)));
     const windowEnd = Date.parse(addMonths(iso(fact.at.slice(0, 10)), HALVING_PEAK_WINDOW_MONTHS));
     return { halvingDay, windowEnd, peak: extreme(halvingDay, windowEnd, 'max') };
@@ -147,7 +150,7 @@ export function deriveHalvings(
   // al halving, que es el pico de 2011.
   let previousPeakT: number | null = null;
 
-  const past = HALVING_FACTS.map((fact, i): HalvingRecord => {
+  const past = facts.map((fact, i): HalvingRecord => {
     const { halvingDay, windowEnd, peak } = peaks[i]!;
 
     if (previousPeakT == null) {
@@ -181,7 +184,7 @@ export function deriveHalvings(
 
   // Paso 2b: mismo punto del ciclo. Se mide cada ciclo a los días que lleva
   // el último halving ocurrido; para ese último, el «mismo día» es hoy.
-  const lastHalvingDay = Date.parse(iso(HALVING_FACTS[HALVING_FACTS.length - 1]!.at.slice(0, 10)));
+  const lastHalvingDay = Date.parse(iso(facts[facts.length - 1]!.at.slice(0, 10)));
   const days = Math.floor((lastT - lastHalvingDay) / 86_400_000);
   if (days >= 0) {
     past.forEach((record, i) => {
@@ -221,7 +224,7 @@ export function deriveHalvings(
   const last = past[past.length - 1];
   if (last && !last.cycleOpen && previousPeakT != null) {
     const low = extreme(previousPeakT, lastT, 'min');
-    const lastFact = HALVING_FACTS[HALVING_FACTS.length - 1]!;
+    const lastFact = facts[facts.length - 1]!;
     const estimate =
       nextHalvingAt ??
       new Date(Date.parse(lastFact.at) + BLOCKS_PER_HALVING * TARGET_BLOCK_SECONDS * 1000).toISOString();
@@ -229,7 +232,7 @@ export function deriveHalvings(
       year: estimate.slice(0, 4),
       at: estimate,
       block: lastFact.block + BLOCKS_PER_HALVING,
-      reward: rewardAfter(HALVING_FACTS.length + 1),
+      reward: rewardAfter(facts.length + 1),
       cycleLow: low ? Number(low.price.toFixed(2)) : null,
       cycleLowDate: low ? iso(low.day) : null,
       priceAtHalving: null,
@@ -256,14 +259,15 @@ export async function getHalvingHistory(): Promise<ProviderResult<HalvingRecord[
     'halvings:v6',
     { ttlMs: 3 * 60 * 60_000, staleMs: 7 * 24 * 60 * 60_000 },
     async () => {
-      const [series, progress] = await Promise.all([
+      const [series, progress, facts] = await Promise.all([
         getDailySeries(),
         // Sin altura de bloque se estima con 10 min por bloque; la fila lo
         // marca igualmente como estimación.
         getHalvingProgress().catch(() => null),
+        getHalvingFacts(),
       ]);
       return {
-        records: deriveHalvings(series.points, progress?.data.estimatedDate ?? null),
+        records: deriveHalvings(series.points, progress?.data.estimatedDate ?? null, facts),
         source: series.source,
       };
     },

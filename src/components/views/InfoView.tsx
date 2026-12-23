@@ -166,7 +166,7 @@ const SOURCES: { block: string; detail: string }[] = [
   {
     block: 'Divergencia ballenas / minoristas',
     detail:
-      'Proxy honesto con dos series públicas: valor movido on-chain (dominado por las transferencias grandes) frente a direcciones activas (amplitud del minorista). Blockchain.com, con respaldo en Coin Metrics: series diarias (un dato al día), revisadas cada hora; el punto «Actual» lleva el precio de ahora. El balance literal de ballenas solo lo venden APIs de pago, así que no se muestra.',
+      'Proxy honesto con dos series públicas: valor movido on-chain (dominado por las transferencias grandes) frente a direcciones activas (amplitud del minorista). Blockchain.com; si va con más de tres días de retraso o no responde, Coin Metrics, donde el valor movido no es gratuito y la línea de las ballenas pasa a ser el valor que sale de los exchanges hacia carteras propias (la tarjeta dice cuál enseña). Series diarias, revisadas cada hora; cada punto lleva el precio de su mismo día. El balance literal de ballenas solo lo venden APIs de pago, así que no se muestra.',
   },
   {
     block: 'Liquidez en stablecoins',
@@ -570,9 +570,13 @@ export function InfoView() {
               En Temperatura hay dos tarjetas de evolución. «La fase del ciclo, día a día»
               reconstruye la fase de cada día desde febrero de 2018 con las mismas reglas y los datos de
               ese día (caída desde el mejor cierre hasta entonces, tendencia, RSI y Fear &amp; Greed,
-              que empieza en 2018). «Evolución de la temperatura» guarda un punto al día desde que se
-              activó: la temperatura no se reconstruye hacia atrás porque derivados, liquidez y macro
-              no tienen serie histórica.
+              que empieza en 2018). «Evolución de la temperatura» reconstruye los dos últimos años día
+              a día con lo que se sabía cada día: precio, MVRV, Fear &amp; Greed y liquidez
+              (stablecoins, liquidez neta de la Fed y M2, cada una desde el día en que se publicó).
+              Derivados y red no tienen historia gratuita, así que en los días pasados su peso se
+              reparte entre los demás; el punto de hoy es el del termómetro, con los siete bloques, y
+              los cambios a 7 y 30 días comparan con los mismos bloques a los dos lados. Se rehace sola
+              cada pocas horas, sin base de datos.
             </p>
             <p className="rounded-xl border border-bear/20 bg-bear/5 p-3 text-xs">
               La temperatura describe el contexto actual; no predice el precio ni elimina el riesgo de

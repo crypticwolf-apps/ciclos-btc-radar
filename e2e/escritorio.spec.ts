@@ -263,11 +263,27 @@ for (const ancho of [1024, 1280, 1920]) {
   });
 }
 
-test('sin histórico guardado en el servidor (sin Redis), la temperatura cuadra sin huecos', async ({ page }) => {
+test('sin Redis, la evolución de la temperatura sale reconstruida día a día', async ({ page }) => {
   const errores = await abrir(page);
-  // Como en producción sin Redis: el histórico de la fase sí, el de la temperatura no.
+  // Como en producción: nada guardado, pero el servidor la reconstruye.
   await page.route('**/api/historial', (r) =>
     r.fulfill({ json: { ...historial, data: { ...historial.data, configured: false, days: [] } } }),
+  );
+  await page.reload();
+  await cargarTodo(page);
+  const zona = page.locator('#zona-temperatura');
+  await expect(zona.getByText('Evolución de la temperatura')).toBeVisible();
+  await expect(zona.getByText(/^Día a día desde el /)).toBeVisible();
+  // Con dos años de días, el periodo se elige.
+  await expect(zona.getByRole('button', { name: '2 años', exact: true })).toBeVisible();
+  expect(errores).toEqual([]);
+});
+
+test('sin histórico guardado ni reconstruido, la temperatura cuadra sin huecos', async ({ page }) => {
+  const errores = await abrir(page);
+  // Si la reconstrucción también falla: el histórico de la fase sí, el de la temperatura no.
+  await page.route('**/api/historial', (r) =>
+    r.fulfill({ json: { ...historial, data: { ...historial.data, configured: false, days: [], temperatura: null } } }),
   );
   await page.reload();
   await cargarTodo(page);

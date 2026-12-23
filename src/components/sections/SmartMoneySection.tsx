@@ -28,10 +28,33 @@ const FUENTE: Record<string, string> = {
   'coinmetrics:flow': 'Coin Metrics',
 };
 
+/**
+ * Qué mide la línea de las ballenas con cada fuente. Blockchain.com da el valor
+ * movido on-chain; Coin Metrics no lo da gratis, y su respaldo es el valor que
+ * sale de los exchanges hacia carteras propias.
+ */
+const PROXY: Record<string, { titulo: string; corto: string; info: string }> = {
+  'blockchain.com:flow': {
+    titulo: 'Valor grande liquidado',
+    corto: 'valor grande liquidado',
+    info: 'valor liquidado on-chain',
+  },
+  'coinmetrics:flow': {
+    titulo: 'Salidas de los exchanges',
+    corto: 'salidas de los exchanges',
+    info: 'valor que sale de los exchanges hacia carteras propias',
+  },
+};
+
+/** Con el dato on-chain de hace más de dos días, el precio de ahora ya no es de su mismo momento. */
+const RECIENTE_MS = 2 * 86_400_000;
+
 export function SmartMoneySection({ data }: SectionProps) {
-  const signals = deriveSignals(data);
   const flow = data.whaleFlow;
   const fuente = flow ? (FUENTE[flow.source] ?? flow.source) : 'Blockchain.com';
+  const proxy = PROXY[flow?.source ?? ''] ?? PROXY['blockchain.com:flow']!;
+  const signals = deriveSignals(data, proxy.corto);
+  const reciente = flow != null && Date.now() - Date.parse(flow.observedAt) <= RECIENTE_MS;
 
   if (data.whaleTimeline.length === 0) {
     return (
@@ -45,8 +68,8 @@ export function SmartMoneySection({ data }: SectionProps) {
   return (
     <ChartCard
       title="Divergencia on-chain"
-      subtitle={`Valor grande liquidado (ballenas) frente a direcciones activas (retail), indexados a 100 · dato diario${flow ? `, último día: ${formatDateEs(flow.observedAt)}` : ''}`}
-      info={`Series DIARIAS de ${fuente}: la fuente publica un dato al día y el servidor lo revisa cada hora. 🐋 = valor liquidado on-chain (media móvil de 30 días); 👤 = direcciones activas (media de 14 días); un punto por semana. El precio sí es el de ahora en el punto «Actual». Cuando las dos líneas se separan mientras el precio cae, suele reflejar monedas pasando de manos débiles a manos fuertes.`}
+      subtitle={`${proxy.titulo} (ballenas) frente a direcciones activas (retail), indexados a 100 · dato diario${flow ? `, último día: ${formatDateEs(flow.observedAt)}` : ''}`}
+      info={`Series DIARIAS de ${fuente}: la fuente publica un dato al día y el servidor lo revisa cada hora; si una fuente se queda atrás, se usa la otra. 🐋 = ${proxy.info} (media móvil de 30 días); 👤 = direcciones activas (media de 14 días); un punto por semana, y el precio de cada punto es el de su mismo día${reciente ? ' (en el último, el de ahora)' : ''}. Cuando las dos líneas se separan mientras el precio cae, suele reflejar monedas pasando de manos débiles a manos fuertes.`}
       badge={
         flow ? (
           <FreshnessTag
@@ -82,7 +105,12 @@ export function SmartMoneySection({ data }: SectionProps) {
         />
       </div>
 
-      <LiveDivergenceChart base={data.whaleTimeline} fallbackPrice={data.bitcoin.precio} />
+      <LiveDivergenceChart
+        base={data.whaleTimeline}
+        fallbackPrice={data.bitcoin.precio}
+        enVivo={reciente}
+        ballenas={proxy.corto}
+      />
     </ChartCard>
   );
 }
@@ -93,18 +121,29 @@ export function SmartMoneySection({ data }: SectionProps) {
  * aparte de la sección para que con cada precio solo se redibuje el gráfico,
  * no las tarjetas de señales, que dependen de datos diarios.
  */
-function LiveDivergenceChart({ base, fallbackPrice }: { base: MarketData['whaleTimeline']; fallbackPrice: number }) {
+function LiveDivergenceChart({
+  base,
+  fallbackPrice,
+  enVivo,
+  ballenas,
+}: {
+  base: MarketData['whaleTimeline'];
+  fallbackPrice: number;
+  /** Si el dato on-chain es de hace más de dos días, el último punto se queda con el precio de su día. */
+  enVivo: boolean;
+  ballenas: string;
+}) {
   // Solo mientras se ve: fuera de la pantalla no tiene sentido redibujarlo.
   const [ref, visible] = useEnVista<HTMLDivElement>();
   const spot = useLiveSpot(visible);
   const precio = spot.ticker?.priceUsd ?? fallbackPrice;
   const timeline = useMemo(
-    () => base.map((p) => (p.current && precio > 0 ? { ...p, price: precio / 1000 } : p)),
-    [base, precio],
+    () => (enVivo ? base.map((p) => (p.current && precio > 0 ? { ...p, price: precio / 1000 } : p)) : base),
+    [base, precio, enVivo],
   );
   return (
     <div ref={ref}>
-      <DivergenceChart timeline={timeline} />
+      <DivergenceChart timeline={timeline} ballenas={ballenas} />
     </div>
   );
 }
@@ -122,7 +161,13 @@ const PUNTO_PRECIO = { fill: '#f59e0b', r: 3 };
 
 // Sin animación de entrada: con un precio nuevo cada medio segundo volvía a
 // empezar antes de terminar, y Recharts no llegaba a pintar los puntos.
-const DivergenceChart = memo(function DivergenceChart({ timeline }: { timeline: MarketData['whaleTimeline'] }) {
+const DivergenceChart = memo(function DivergenceChart({
+  timeline,
+  ballenas,
+}: {
+  timeline: MarketData['whaleTimeline'];
+  ballenas: string;
+}) {
   const { formatFromUsd } = useCurrency();
   const tooltip = useMemo(
     () => (
@@ -159,15 +204,15 @@ const DivergenceChart = memo(function DivergenceChart({ timeline }: { timeline: 
         </LineChart>
       </ResponsiveContainer>
       </div>
-      <Leyenda />
+      <Leyenda ballenas={ballenas} />
     </div>
   );
 });
 
 /** Qué es cada línea: sin leyenda, tres colores sin nombre. */
-function Leyenda() {
+function Leyenda({ ballenas }: { ballenas: string }) {
   const items = [
-    { color: '#22c55e', texto: 'Ballenas', detalle: 'valor grande liquidado' },
+    { color: '#22c55e', texto: 'Ballenas', detalle: ballenas },
     { color: '#ef4444', texto: 'Retail', detalle: 'direcciones activas' },
     { color: '#f59e0b', texto: 'Precio de BTC', detalle: 'escala propia', discontinua: true },
   ];
@@ -195,7 +240,10 @@ interface SignalState {
  * Deriva el estado de las tarjetas a partir de la divergencia on-chain real
  * (primer vs último punto del timeline).
  */
-function deriveSignals(data: MarketData): {
+function deriveSignals(
+  data: MarketData,
+  ballenas: string,
+): {
   acumulacion: SignalState;
   retail: SignalState;
   distribucion: SignalState;
@@ -210,9 +258,9 @@ function deriveSignals(data: MarketData): {
 
   const acumulacion: SignalState =
     whaleChg >= 3
-      ? { status: 'Activa', detail: 'El valor grande liquidado on-chain crece: manos fuertes activas.' }
+      ? { status: 'Activa', detail: `Crecen las ${ballenas === 'salidas de los exchanges' ? 'salidas de los exchanges' : 'transferencias grandes'}: manos fuertes activas.` }
       : whaleChg <= -3
-        ? { status: 'Débil', detail: 'Menos valor liquidado por grandes tenedores en la ventana.' }
+        ? { status: 'Débil', detail: 'Menos movimiento de grandes tenedores en la ventana.' }
         : { status: 'Neutral', detail: 'Actividad de grandes transferencias estable.' };
 
   const retail: SignalState =
@@ -230,7 +278,7 @@ function deriveSignals(data: MarketData): {
         : { status: 'Media', detail: 'Sin sesgo claro de acumulación ni distribución.' };
 
   if (live) {
-    acumulacion.detail = `On-chain: ${pct(whaleChg)} en valor grande liquidado (ventana reciente).`;
+    acumulacion.detail = `On-chain: ${pct(whaleChg)} en ${ballenas} (ventana reciente).`;
     retail.detail = `On-chain: ${pct(retailChg)} en direcciones activas (proxy retail).`;
   }
 

@@ -2,8 +2,8 @@ import { ArrowRight } from 'lucide-react';
 import type { OpportunityScore } from '@/types';
 import { Card } from '@/components/ui/Card';
 import { TermometroCristal } from '@/components/ui/TermometroCristal';
-import { useScoreHistory } from '@/hooks/useScoreHistory';
-import { conHoy, snapshotHace } from '@/lib/score/snapshot';
+import { diasTemperatura, useScoreHistory } from '@/hooks/useScoreHistory';
+import { cambioComparable, conHoy } from '@/lib/score/snapshot';
 
 // =============================================================================
 // Inicio → Temperatura del mercado: el mismo termómetro de su pestaña, con el
@@ -19,7 +19,11 @@ export function OportunidadHomeCard({ opportunity, onOpen }: { opportunity: Oppo
   const historial = useScoreHistory().data?.data;
   // Contado desde hoy, con el dato de ahora: el mismo cambio que enseña la
   // evolución de la temperatura.
-  const hace7 = historial?.configured ? (snapshotHace(conHoy(historial.days, opportunity), 7)?.score ?? null) : null;
+  // Con los mismos bloques a los dos lados (cambioComparable): el pasado puede
+  // estar reconstruido sin derivados ni red.
+  const dias = diasTemperatura(historial);
+  const cambio7 = dias.length > 0 ? cambioComparable(conHoy(dias, opportunity), opportunity.bloques, 7) : null;
+  const hace7 = cambio7 == null ? null : opportunity.score - cambio7;
 
   return (
     <Card className="!p-4 sm:!p-5">

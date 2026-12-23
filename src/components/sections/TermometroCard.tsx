@@ -2,8 +2,8 @@ import type { MarketData } from '@/types';
 import { TrendingDown, TrendingUp } from 'lucide-react';
 import { CollapsibleCard, SubTitulo } from '@/components/ui/Collapsible';
 import { EtiquetaContexto, TermometroCristal } from '@/components/ui/TermometroCristal';
-import { useScoreHistory } from '@/hooks/useScoreHistory';
-import { conHoy, snapshotHace } from '@/lib/score/snapshot';
+import { diasTemperatura, useScoreHistory } from '@/hooks/useScoreHistory';
+import { cambioComparable, conHoy } from '@/lib/score/snapshot';
 import { cx, formatNumberEs, formatPercent } from '@/lib/format';
 
 const CONFIANZA_TEXTO: Record<string, string> = {
@@ -24,7 +24,11 @@ export function TermometroCard({ data, motivos = false }: { data: MarketData; mo
   const historial = useScoreHistory().data?.data;
   // Contado desde hoy, con el dato de ahora: el mismo cambio que enseña la
   // evolución de la temperatura.
-  const hace7 = historial?.configured ? (snapshotHace(conHoy(historial.days, opportunity), 7)?.score ?? null) : null;
+  // Con los mismos bloques a los dos lados (cambioComparable): el pasado puede
+  // estar reconstruido sin derivados ni red.
+  const dias = diasTemperatura(historial);
+  const cambio7 = dias.length > 0 ? cambioComparable(conHoy(dias, opportunity), opportunity.bloques, 7) : null;
+  const hace7 = cambio7 == null ? null : opportunity.score - cambio7;
 
   return (
     <CollapsibleCard

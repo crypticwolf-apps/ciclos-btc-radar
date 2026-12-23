@@ -15,6 +15,11 @@ export function usePriceHistory(range: ChartRange, currency: Currency = 'usd') {
   return useEnvelopeQuery<PriceHistory>(
     ['market', 'history', range, currency],
     `/api/market?series=history&days=${range}&vs=${currency}${version}`,
-    { staleTimeMs: range === '1' ? 60 * 60_000 : 6 * 60 * 60_000 },
+    // Se vuelve a pedir solo, al ritmo al que el servidor lo renueva: antes solo
+    // al volver a la pestaña, y con la app abierta el gráfico se quedaba quieto.
+    {
+      staleTimeMs: range === '1' ? 60 * 60_000 : 6 * 60 * 60_000,
+      refetchIntervalMs: range === '1' ? 60 * 60_000 : 6 * 60 * 60_000,
+    },
   );
 }
